@@ -1,0 +1,47 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/possible-core",
+    "crates/possible-db",
+    "crates/possible-api",
+    "crates/possible-web",
+    "crates/possible-admin",
+    "crates/possible-payment",
+    "crates/possible-tax",
+    "crates/possible-sync",
+    "crates/possible-shared",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["POSsible Team"]
+license = "PROPRIETARY"
+
+[workspace.dependencies]
+# Shared across crates
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+rust_decimal = { version = "1", features = ["serde-with-str"] }
+thiserror = "1"
+anyhow = "1"
+
+# Backend only
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.7", features = ["multipart"] }
+sqlx = { version = "0.7", features = ["runtime-tokio", "postgres", "uuid", "chrono", "rust_decimal", "migrate"] }
+tower = "0.4"
+tower-http = { version = "0.5", features = ["cors", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+jsonwebtoken = "9"
+argon2 = "0.5"
+
+# Frontend only (Leptos)
+leptos = { version = "0.6" }
+leptos_axum = { version = "0.6" }
+leptos_meta = { version = "0.6" }
+leptos_router = { version = "0.6" }
+wasm-bindgen = "0.2"

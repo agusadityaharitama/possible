@@ -1,0 +1,10 @@
+{
+  "name": "POSsible Kasir",
+  "short_name": "POSsible",
+  "description": "Sistem kasir POSsible — mendukung mode offline",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "icons": []
+}

@@ -1,0 +1,116 @@
+/* POSsible — Admin Dashboard: stylesheet.
+   Optimal untuk DESKTOP (device utama owner/admin review laporan), tapi tetap
+   readable di tablet (sidebar jadi collapsible) dan HP (stack full vertikal) —
+   kebalikan prioritas dari possible-web (kasir = tablet-first).
+*/
+
+:root {
+  --color-primary: #2563eb;
+  --color-bg: #f1f5f9;
+  --color-surface: #ffffff;
+  --color-border: #e2e8f0;
+  --color-text: #0f172a;
+  --color-text-muted: #64748b;
+  --sidebar-width: 220px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+/* ===== Mobile-first default: single column, tanpa sidebar tetap ===== */
+
+.dashboard-page {
+  padding: 16px;
+  max-width: 100%;
+}
+
+.dashboard-page h1 {
+  font-size: 1.3rem;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.dashboard-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.dashboard-card h2 {
+  font-size: 1rem;
+  color: var(--color-text-muted);
+  margin: 0 0 8px 0;
+}
+
+.dashboard-card .metric-value {
+  font-size: 1.8rem;
+  font-weight: 700;
+}
+
+table.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+table.report-table th,
+table.report-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Tabel laporan di layar sempit: scroll horizontal, bukan dipaksa wrap
+   (angka pajak/omzet tidak boleh ter-wrap jadi salah baca). */
+table.report-table-wrapper {
+  overflow-x: auto;
+}
+
+/* ===== Tablet: >= 768px — mulai 2 kolom untuk kartu ringkasan ===== */
+
+@media (min-width: 768px) {
+  .dashboard-page {
+    padding: 24px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ===== Desktop: >= 1024px — DEVICE UTAMA, sidebar + konten, 3-4 kolom kartu ===== */
+
+@media (min-width: 1024px) {
+  .dashboard-layout {
+    display: grid;
+    grid-template-columns: var(--sidebar-width) 1fr;
+    min-height: 100vh;
+  }
+
+  .dashboard-sidebar {
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-border);
+    padding: 20px;
+  }
+
+  .dashboard-page {
+    max-width: 1200px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

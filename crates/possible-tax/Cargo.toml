@@ -1,0 +1,12 @@
+[package]
+name = "possible-tax"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+possible-shared = { path = "../possible-shared" }
+rust_decimal.workspace = true
+chrono.workspace = true
+
+[dev-dependencies]
+rust_decimal_macros = "1"
