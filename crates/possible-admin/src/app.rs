@@ -15,7 +15,8 @@ pub fn App() -> impl IntoView {
     provide_meta_context();
 
     view! {
-        <Stylesheet id="admin-css" href="/style/admin.css" />
+        // cargo-leptos mengompilasi style-file (style/admin.css) ke /pkg/<output-name>.css.
+        <Stylesheet id="admin-css" href="/pkg/possible-admin.css" />
         <Meta name="viewport" content="width=device-width, initial-scale=1" />
         <Title text="POSsible — Dashboard" />
         <Router>

@@ -22,7 +22,8 @@ axum = { workspace = true, optional = true }
 axum-extra = { version = "0.9", features = ["cookie"], optional = true }
 tokio = { workspace = true, optional = true }
 tower = { workspace = true, optional = true }
-tower-http = { workspace = true, optional = true }
+# "fs" = ServeDir untuk menyajikan hasil build cargo-leptos (pkg/*.wasm, *.js, *.css).
+tower-http = { workspace = true, optional = true, features = ["fs"] }
 reqwest = { version = "0.12", features = ["json", "multipart"], optional = true }
 
 # Hydrate (client/WASM)-only

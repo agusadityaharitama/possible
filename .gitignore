@@ -6,3 +6,6 @@
 .env.*
 !.env.example
 .neon
+
+# Output build trunk (possible-web)
+/crates/possible-web/dist/
