@@ -8,8 +8,10 @@ possible-core = { path = "../possible-core" }
 possible-sync = { path = "../possible-sync" }
 possible-shared = { path = "../possible-shared" }
 leptos = { workspace = true, features = ["csr"] }
-leptos_meta.workspace = true
-leptos_router.workspace = true
+# "csr" wajib juga di leptos_meta/leptos_router (bukan cuma leptos) — tanpa
+# itu <Router/> panic "No router integration found" saat jalan di browser.
+leptos_meta = { workspace = true, features = ["csr"] }
+leptos_router = { workspace = true, features = ["csr"] }
 wasm-bindgen.workspace = true
 serde.workspace = true
 serde_json.workspace = true
