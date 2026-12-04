@@ -1,3 +1,4 @@
+use crate::error::AppError;
 use axum::extract::{Extension, Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -10,6 +11,7 @@ use uuid::Uuid;
 
 use crate::middleware::TenantContext;
 use crate::state::AppState;
+use crate::tenant_guard::ensure_outlet;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -19,8 +21,8 @@ pub fn router() -> Router<AppState> {
         .route("/:id/close", post(close_shift))
 }
 
-fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_err(code: &str, msg: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: msg.into(),
     })
@@ -60,12 +62,12 @@ async fn list_shift_report(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Query(params): Query<ShiftReportQuery>,
-) -> Result<Json<Vec<CashierShiftReportItemDto>>, Json<ApiError>> {
+) -> Result<Json<Vec<CashierShiftReportItemDto>>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh melihat laporan shift"));
     }
 
-    let rows = possible_db::repo::cashier_shifts::list_shifts_with_cashier_name(&state.pool, params.outlet_id, params.limit)
+    let rows = possible_db::repo::cashier_shifts::list_shifts_with_cashier_name(&state.pool, ctx.company_id, params.outlet_id, params.limit)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
 
@@ -91,7 +93,7 @@ async fn open_shift(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Json(req): Json<OpenShiftRequest>,
-) -> Result<Json<CashierShiftDto>, Json<ApiError>> {
+) -> Result<Json<CashierShiftDto>, AppError> {
     if let Some(existing) = possible_db::repo::cashier_shifts::find_open_shift_for_cashier(&state.pool, ctx.user_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
@@ -101,6 +103,8 @@ async fn open_shift(
             format!("Anda masih punya shift terbuka (id: {}) — tutup shift itu dulu sebelum membuka yang baru", existing.id),
         ));
     }
+
+    ensure_outlet(&state.pool, ctx.company_id, req.outlet_id).await?;
 
     let row = possible_db::repo::cashier_shifts::open_shift(&state.pool, ctx.company_id, req.outlet_id, ctx.user_id, req.opening_cash)
         .await
@@ -115,7 +119,7 @@ async fn open_shift(
 async fn get_current_shift(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
-) -> Result<Json<Option<CashierShiftDto>>, Json<ApiError>> {
+) -> Result<Json<Option<CashierShiftDto>>, AppError> {
     let row = possible_db::repo::cashier_shifts::find_open_shift_for_cashier(&state.pool, ctx.user_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
@@ -131,7 +135,7 @@ async fn preview_expected_cash(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
-) -> Result<Json<ExpectedCashPreviewDto>, Json<ApiError>> {
+) -> Result<Json<ExpectedCashPreviewDto>, AppError> {
     let shift = possible_db::repo::cashier_shifts::find_open_shift_for_cashier(&state.pool, ctx.user_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
@@ -158,7 +162,7 @@ async fn close_shift(
     Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
     Json(req): Json<CloseShiftRequest>,
-) -> Result<Json<CashierShiftDto>, Json<ApiError>> {
+) -> Result<Json<CashierShiftDto>, AppError> {
     let owned_shift = possible_db::repo::cashier_shifts::find_open_shift_for_cashier(&state.pool, ctx.user_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?

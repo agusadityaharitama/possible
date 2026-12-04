@@ -1,3 +1,4 @@
+use crate::error::AppError;
 use axum::extract::{Extension, Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -10,6 +11,7 @@ use uuid::Uuid;
 
 use crate::middleware::TenantContext;
 use crate::state::AppState;
+use crate::tenant_guard::{ensure_outlet, ensure_products};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -24,8 +26,8 @@ pub fn router() -> Router<AppState> {
         .route("/transfers/:id/cancel", post(cancel_transfer))
 }
 
-fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_err(code: &str, msg: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: msg.into(),
     })
@@ -42,17 +44,8 @@ async fn list_stock_levels(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Query(params): Query<StockLevelsQuery>,
-) -> Result<Json<Vec<StockLevelDto>>, Json<ApiError>> {
-    let mut conn = state
-        .pool
-        .acquire()
-        .await
-        .map_err(|e| to_err("db_error", e.to_string()))?;
-    possible_db::set_tenant_context(&mut conn, ctx.company_id)
-        .await
-        .map_err(|e| to_err("db_error", e.to_string()))?;
-
-    let rows = possible_db::repo::stock_adjustments::list_stock_for_outlet(&state.pool, params.outlet_id)
+) -> Result<Json<Vec<StockLevelDto>>, AppError> {
+    let rows = possible_db::repo::stock_adjustments::list_stock_for_outlet(&state.pool, ctx.company_id, params.outlet_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
 
@@ -76,13 +69,15 @@ async fn create_adjustment(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Json(req): Json<StockAdjustmentRequest>,
-) -> Result<Json<()>, Json<ApiError>> {
+) -> Result<Json<()>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err(
             "forbidden",
             "Hanya owner/admin/supervisor yang boleh melakukan adjustment stock manual",
         ));
     }
+    ensure_outlet(&state.pool, ctx.company_id, req.outlet_id).await?;
+    ensure_products(&state.pool, ctx.company_id, [(req.product_id, req.variant_id)]).await?;
 
     let mut tx = state
         .pool
@@ -133,7 +128,7 @@ async fn create_purchase_order(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Json(req): Json<CreatePurchaseOrderRequest>,
-) -> Result<Json<PurchaseOrderDto>, Json<ApiError>> {
+) -> Result<Json<PurchaseOrderDto>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err(
             "forbidden",
@@ -144,6 +139,8 @@ async fn create_purchase_order(
     if req.items.is_empty() {
         return Err(to_err("validation_error", "Purchase order harus punya minimal 1 item"));
     }
+    ensure_outlet(&state.pool, ctx.company_id, req.outlet_id).await?;
+    ensure_products(&state.pool, ctx.company_id, req.items.iter().map(|i| (i.product_id, i.variant_id))).await?;
 
     let items: Vec<possible_db::repo::purchase_orders::PurchaseOrderItemInput> = req
         .items
@@ -184,8 +181,8 @@ async fn receive_purchase_order(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
-) -> Result<Json<()>, Json<ApiError>> {
-    possible_db::repo::purchase_orders::receive_purchase_order(&state.pool, id, ctx.user_id)
+) -> Result<Json<()>, AppError> {
+    possible_db::repo::purchase_orders::receive_purchase_order(&state.pool, ctx.company_id, id, ctx.user_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
 
@@ -198,7 +195,7 @@ async fn create_transfer(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Json(req): Json<CreateStockTransferRequest>,
-) -> Result<Json<StockTransferDto>, Json<ApiError>> {
+) -> Result<Json<StockTransferDto>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err(
             "forbidden",
@@ -216,6 +213,9 @@ async fn create_transfer(
     if req.items.is_empty() {
         return Err(to_err("validation_error", "Transfer harus punya minimal 1 item"));
     }
+    ensure_outlet(&state.pool, ctx.company_id, req.from_outlet_id).await?;
+    ensure_outlet(&state.pool, ctx.company_id, req.to_outlet_id).await?;
+    ensure_products(&state.pool, ctx.company_id, req.items.iter().map(|i| (i.product_id, i.variant_id))).await?;
 
     let items: Vec<possible_db::repo::stock_transfers::StockTransferItemInput> = req
         .items
@@ -251,10 +251,10 @@ async fn create_transfer(
 /// fisik mengirim barang), bukan keputusan master data.
 async fn dispatch_transfer(
     State(state): State<AppState>,
-    Extension(_ctx): Extension<TenantContext>,
+    Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
-) -> Result<Json<()>, Json<ApiError>> {
-    possible_db::repo::stock_transfers::dispatch_stock_transfer(&state.pool, id)
+) -> Result<Json<()>, AppError> {
+    possible_db::repo::stock_transfers::dispatch_stock_transfer(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
     Ok(Json(()))
@@ -266,7 +266,7 @@ async fn dispatch_transfer(
 async fn list_transfers(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
-) -> Result<Json<Vec<StockTransferListItemDto>>, Json<ApiError>> {
+) -> Result<Json<Vec<StockTransferListItemDto>>, AppError> {
     let rows = possible_db::repo::stock_transfers::list_stock_transfers(&state.pool, ctx.company_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
@@ -283,10 +283,10 @@ async fn list_transfers(
 /// GET /api/v1/stock/transfers/:id/items — detail item dalam satu transfer.
 async fn list_transfer_items(
     State(state): State<AppState>,
-    Extension(_ctx): Extension<TenantContext>,
+    Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
-) -> Result<Json<Vec<StockTransferItemDto>>, Json<ApiError>> {
-    let rows = possible_db::repo::stock_transfers::list_stock_transfer_items(&state.pool, id)
+) -> Result<Json<Vec<StockTransferItemDto>>, AppError> {
+    let rows = possible_db::repo::stock_transfers::list_stock_transfer_items(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
 
@@ -301,10 +301,10 @@ async fn list_transfer_items(
 /// menerima barang secara fisik).
 async fn complete_transfer(
     State(state): State<AppState>,
-    Extension(_ctx): Extension<TenantContext>,
+    Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
-) -> Result<Json<()>, Json<ApiError>> {
-    possible_db::repo::stock_transfers::complete_stock_transfer(&state.pool, id)
+) -> Result<Json<()>, AppError> {
+    possible_db::repo::stock_transfers::complete_stock_transfer(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
     Ok(Json(()))
@@ -316,7 +316,7 @@ async fn cancel_transfer(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
-) -> Result<Json<()>, Json<ApiError>> {
+) -> Result<Json<()>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err(
             "forbidden",
@@ -324,7 +324,7 @@ async fn cancel_transfer(
         ));
     }
 
-    possible_db::repo::stock_transfers::cancel_stock_transfer(&state.pool, id)
+    possible_db::repo::stock_transfers::cancel_stock_transfer(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
     Ok(Json(()))

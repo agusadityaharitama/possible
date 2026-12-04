@@ -95,7 +95,7 @@ pub fn TransactionHistoryPage() -> impl IntoView {
     };
 
     view! {
-        <div class="cart-page">
+        <div class="page">
             <h1>"Riwayat Transaksi"</h1>
 
             {move || status_message.get().map(|msg| view! { <p class="status-message">{msg}</p> })}
@@ -110,20 +110,24 @@ pub fn TransactionHistoryPage() -> impl IntoView {
                                 children=move |item: TransactionHistoryItemDto| {
                                     let transaction_id = item.id;
                                     let sync_badge = if item.recently_synced {
-                                        view! { <span class="status-message" style="display:inline; padding: 2px 8px;">"Baru sync"</span> }.into_view()
+                                        view! { <span class="badge badge-info">"Baru sync"</span> }.into_view()
                                     } else {
                                         view! {}.into_view()
                                     };
                                     view! {
-                                        <li>
-                                            <div>
-                                                <b>{item.invoice_number}</b> " — Rp " {item.grand_total.to_string()}
-                                                " " {sync_badge}
+                                        <li class="history-item">
+                                            <div class="history-main">
+                                                <div>
+                                                    <b>{item.invoice_number}</b> " " {sync_badge}
+                                                </div>
+                                                <div class="muted">{item.created_at_client.format("%d/%m/%Y %H:%M").to_string()}</div>
                                             </div>
-                                            <div>{item.created_at_client.format("%d/%m/%Y %H:%M").to_string()}</div>
-                                            <button on:click=move |_| on_reprint(transaction_id)>
-                                                "Cetak Ulang Struk"
-                                            </button>
+                                            <div class="history-side">
+                                                <span class="history-total">"Rp " {item.grand_total.to_string()}</span>
+                                                <button class="btn-secondary btn-sm" on:click=move |_| on_reprint(transaction_id)>
+                                                    "Cetak Ulang"
+                                                </button>
+                                            </div>
                                         </li>
                                     }
                                 }

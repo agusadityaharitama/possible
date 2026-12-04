@@ -8,8 +8,10 @@ possible-core = { path = "../possible-core" }
 possible-sync = { path = "../possible-sync" }
 possible-shared = { path = "../possible-shared" }
 leptos = { workspace = true, features = ["csr"] }
-leptos_meta.workspace = true
-leptos_router.workspace = true
+# "csr" wajib juga di leptos_meta/leptos_router (bukan cuma leptos) — tanpa
+# itu <Router/> panic "No router integration found" saat jalan di browser.
+leptos_meta = { workspace = true, features = ["csr"] }
+leptos_router = { workspace = true, features = ["csr"] }
 wasm-bindgen.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -27,7 +29,10 @@ web-sys = { version = "0.3", features = [
 ] }
 rexie = "0.5"
 serde-wasm-bindgen = "0.6"
-qrcode = { version = "0.14", default-features = false }
+# Hanya renderer SVG — fitur default "image" (crate image, berat untuk WASM) tetap mati.
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
-[lib]
-crate-type = ["cdylib", "rlib"]
+# uuid butuh sumber randomness dari JS (crypto.getRandomValues) saat
+# dikompilasi ke wasm32-unknown-unknown (dipakai trunk / cargo-leptos).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+uuid = { workspace = true, features = ["js"] }

@@ -93,17 +93,20 @@ pub async fn create_purchase_order(
 /// Lihat catatan di bawah untuk alternatif yang ditimbang tapi tidak dipilih.
 pub async fn receive_purchase_order(
     pool: &PgPool,
+    company_id: Uuid,
     purchase_order_id: Uuid,
     received_by: Uuid,
 ) -> Result<(), sqlx::Error> {
     let mut tx = pool.begin().await?;
 
     // Lock + validasi status masih 'draft' — kalau sudah 'received', tolak
-    // (mencegah double-receive yang akan menambah stock 2x).
+    // (mencegah double-receive yang akan menambah stock 2x). Filter company_id
+    // = PO milik company lain diperlakukan sama seperti tidak ada (RowNotFound).
     let po_row = sqlx::query(
-        r#"SELECT company_id, outlet_id, status FROM purchase_orders WHERE id = $1 FOR UPDATE"#,
+        r#"SELECT outlet_id, status FROM purchase_orders WHERE id = $1 AND company_id = $2 FOR UPDATE"#,
     )
     .bind(purchase_order_id)
+    .bind(company_id)
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(sqlx::Error::RowNotFound)?;
@@ -116,7 +119,6 @@ pub async fn receive_purchase_order(
         )));
     }
 
-    let company_id: Uuid = po_row.get("company_id");
     let outlet_id: Uuid = po_row.get("outlet_id");
 
     let items = sqlx::query(
@@ -175,9 +177,10 @@ pub async fn receive_purchase_order(
         // mana cost_price adalah kolom tunggal di products, bukan per-outlet);
         // kalau bisnis butuh cost_price berbeda per outlet, perlu migrasi
         // skema terpisah (kolom cost_price pindah ke stock_levels).
-        sqlx::query(r#"UPDATE products SET cost_price = $1, updated_at = now() WHERE id = $2"#)
+        sqlx::query(r#"UPDATE products SET cost_price = $1, updated_at = now() WHERE id = $2 AND company_id = $3"#)
             .bind(unit_cost)
             .bind(product_id)
+            .bind(company_id)
             .execute(&mut *tx)
             .await?;
     }

@@ -78,16 +78,21 @@ pub async fn update_charge_status_by_gateway_id(
     .await
 }
 
-pub async fn find_charge_by_id(pool: &PgPool, id: Uuid) -> Result<Option<PaymentChargeRow>, sqlx::Error> {
+pub async fn find_charge_by_id(
+    pool: &PgPool,
+    company_id: Uuid,
+    id: Uuid,
+) -> Result<Option<PaymentChargeRow>, sqlx::Error> {
     sqlx::query_as::<_, PaymentChargeRow>(
         r#"
         SELECT id, company_id, outlet_id, transaction_id, gateway_provider,
                gateway_charge_id, charge_method, amount, status, payment_instruction
         FROM payment_charges
-        WHERE id = $1
+        WHERE id = $1 AND company_id = $2
         "#,
     )
     .bind(id)
+    .bind(company_id)
     .fetch_optional(pool)
     .await
 }
@@ -96,12 +101,14 @@ pub async fn find_charge_by_id(pool: &PgPool, id: Uuid) -> Result<Option<Payment
 /// alur checkout QRIS (lihat TODO desain lengkap di routes/payments.rs).
 pub async fn link_charge_to_transaction(
     pool: &PgPool,
+    company_id: Uuid,
     charge_id: Uuid,
     transaction_id: Uuid,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query(r#"UPDATE payment_charges SET transaction_id = $1 WHERE id = $2"#)
+    sqlx::query(r#"UPDATE payment_charges SET transaction_id = $1 WHERE id = $2 AND company_id = $3"#)
         .bind(transaction_id)
         .bind(charge_id)
+        .bind(company_id)
         .execute(pool)
         .await?;
     Ok(())

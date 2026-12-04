@@ -121,7 +121,7 @@ pub async fn remove_pending_transaction(client_generated_id: Uuid) -> Result<(),
 
     let key = JsValue::from_str(&client_generated_id.to_string());
     store
-        .delete(key)
+        .delete(&key)
         .await
         .map_err(|e| format!("Gagal hapus pending transaction: {e:?}"))?;
 
@@ -149,11 +149,13 @@ pub async fn mark_sync_attempt_failed(
 
     let key = JsValue::from_str(&client_generated_id.to_string());
     let existing = store
-        .get(key.clone())
+        .get(&key)
         .await
         .map_err(|e| format!("Gagal baca pending transaction: {e:?}"))?;
 
-    if let Some(value) = existing {
+    // rexie 0.5: key yang tidak ada dibalas `undefined`, bukan Option.
+    if !existing.is_undefined() && !existing.is_null() {
+        let value = existing;
         let mut pending: PendingTransaction = serde_wasm_bindgen::from_value(value)
             .map_err(|e| format!("Gagal deserialize PendingTransaction: {e:?}"))?;
         pending.sync_attempts += 1;

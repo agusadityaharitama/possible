@@ -11,8 +11,13 @@ async fn main() {
     let addr = leptos_options.site_addr;
     let routes = generate_route_list(App);
 
+    // Sajikan file hasil build cargo-leptos dari site_root (default target/site):
+    // /pkg/possible-admin.{js,wasm,css} untuk hydration + styling. Tanpa ini
+    // semua file tersebut 404 dan halaman tidak interaktif (tidak ter-hydrate).
+    let site_root = leptos_options.site_root.clone();
     let app = Router::new()
         .leptos_routes(&leptos_options, routes, App)
+        .fallback_service(tower_http::services::ServeDir::new(&*site_root))
         .with_state(leptos_options);
 
     tracing::info!("POSsible Admin dashboard listening on {addr}");

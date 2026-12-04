@@ -294,10 +294,7 @@ pub fn CartPage() -> impl IntoView {
 
     view! {
         <div class="cart-page">
-            <h1>"POSsible — Kasir"</h1>
-            <a href="/history">"Lihat Riwayat Transaksi"</a>
-            " | "
-            <a href="/shift">"Shift Kasir"</a>
+            <h1>"Transaksi Baru"</h1>
 
             <form on:submit=on_scan_barcode class="barcode-form">
                 <input
@@ -359,7 +356,7 @@ pub fn CartPage() -> impl IntoView {
 
             {move || status_message.get().map(|msg| view! { <p class="status-message">{msg}</p> })}
 
-            <button on:click=on_checkout disabled=is_submitting>
+            <button class="checkout-btn" on:click=on_checkout disabled=is_submitting>
                 {move || if is_submitting.get() { "Memproses..." } else { "Checkout" }}
             </button>
 

@@ -104,9 +104,8 @@ pub fn CashierShiftPage() -> impl IntoView {
     };
 
     view! {
-        <div class="cart-page">
+        <div class="page">
             <h1>"Shift Kasir"</h1>
-            <a href="/">"Kembali ke Kasir"</a>
 
             {move || status_message.get().map(|msg| view! { <p class="status-message">{msg}</p> })}
 

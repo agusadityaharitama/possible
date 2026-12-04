@@ -14,6 +14,7 @@ pub mod pages;
 #[cfg(feature = "ssr")]
 pub mod session;
 
+#[cfg(feature = "hydrate")]
 use app::App;
 
 #[cfg(feature = "hydrate")]

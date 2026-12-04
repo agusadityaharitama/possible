@@ -1,0 +1,6 @@
+# sqlx 0.7.x (sqlx-postgres 0.7.4) tidak bisa dikompilasi di Rust yang lebih
+# baru (perubahan never-type fallback). Pin ke 1.88 sampai sqlx di-upgrade ke 0.8.
+[toolchain]
+channel = "1.88.0"
+profile = "minimal"
+components = ["clippy", "rustfmt"]

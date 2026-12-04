@@ -1,3 +1,4 @@
+use crate::error::AppError;
 use axum::extract::State;
 use axum::routing::post;
 use axum::{Json, Router};
@@ -12,8 +13,8 @@ pub fn router() -> Router<AppState> {
         .route("/refresh", post(refresh))
 }
 
-fn to_api_error(code: &str, message: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_api_error(code: &str, message: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: message.into(),
     })
@@ -25,8 +26,8 @@ fn to_api_error(code: &str, message: impl Into<String>) -> Json<ApiError> {
 async fn login(
     State(state): State<AppState>,
     Json(req): Json<LoginRequest>,
-) -> Result<Json<LoginResponse>, Json<ApiError>> {
-    let candidates = possible_db::find_by_email_any_company(&state.pool, &req.email)
+) -> Result<Json<LoginResponse>, AppError> {
+    let candidates = possible_db::repo::users::find_by_email_any_company(&state.pool, &req.email)
         .await
         .map_err(|e| to_api_error("db_error", e.to_string()))?;
 
@@ -69,7 +70,7 @@ async fn login(
 async fn refresh(
     State(state): State<AppState>,
     Json(body): Json<serde_json::Value>,
-) -> Result<Json<LoginResponse>, Json<ApiError>> {
+) -> Result<Json<LoginResponse>, AppError> {
     let refresh_token = body
         .get("refresh_token")
         .and_then(|v| v.as_str())

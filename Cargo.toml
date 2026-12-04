@@ -31,7 +31,9 @@ anyhow = "1"
 # Backend only
 tokio = { version = "1", features = ["full"] }
 axum = { version = "0.7", features = ["multipart"] }
-sqlx = { version = "0.7", features = ["runtime-tokio", "postgres", "uuid", "chrono", "rust_decimal", "migrate"] }
+# tls-rustls: Neon (dan Postgres managed lain) WAJIB TLS (sslmode=require).
+# rustls = TLS murni Rust, tidak butuh OpenSSL di mesin build.
+sqlx = { version = "0.7", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "rust_decimal", "migrate"] }
 tower = "0.4"
 tower-http = { version = "0.5", features = ["cors", "trace"] }
 tracing = "0.1"

@@ -9,10 +9,9 @@
 
 use leptos::*;
 use leptos_router::ActionForm;
-use possible_shared::{
-    CreateStockTransferRequest, OutletDto, ProductDto, StockTransferItemDto, StockTransferItemRequest,
-    StockTransferListItemDto,
-};
+use possible_shared::{OutletDto, ProductDto, StockTransferItemDto, StockTransferListItemDto};
+#[cfg(feature = "ssr")]
+use possible_shared::{CreateStockTransferRequest, StockTransferItemRequest};
 
 #[cfg(feature = "ssr")]
 use crate::session::authed_request_with_refresh;
@@ -336,6 +335,10 @@ pub fn StockTransferPage() -> impl IntoView {
                                             let transfer_id_toggle = transfer_id.clone();
                                             let transfer_id_check = transfer_id.clone();
                                             let status = t.status.clone();
+                                            // Satu salinan per ActionForm: children tiap form
+                                            // adalah closure `move` yang mengambil alih nilainya.
+                                            let transfer_id_dispatch = transfer_id.clone();
+                                            let transfer_id_cancel = transfer_id.clone();
                                             view! {
                                                 <tr>
                                                     <td>{t.from_outlet_name}</td>
@@ -361,12 +364,12 @@ pub fn StockTransferPage() -> impl IntoView {
                                                             "pending" => view! {
                                                                 <>
                                                                     <ActionForm action=transition_action>
-                                                                        <input type="hidden" name="transfer_id" value=transfer_id.clone() />
+                                                                        <input type="hidden" name="transfer_id" value=transfer_id_dispatch />
                                                                         <input type="hidden" name="action" value="dispatch" />
                                                                         <button type="submit">"Kirim"</button>
                                                                     </ActionForm>
                                                                     <ActionForm action=transition_action>
-                                                                        <input type="hidden" name="transfer_id" value=transfer_id.clone() />
+                                                                        <input type="hidden" name="transfer_id" value=transfer_id_cancel />
                                                                         <input type="hidden" name="action" value="cancel" />
                                                                         <button type="submit">"Batalkan"</button>
                                                                     </ActionForm>

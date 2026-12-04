@@ -10,7 +10,7 @@ use crate::auth_state::{save_session, StoredSession};
 #[component]
 pub fn LoginPage() -> impl IntoView {
     let (email, set_email) = create_signal(String::new());
-    let (password=[REDACTED_PASSWORD]
+    let (password, set_password) = create_signal(String::new());
     let (error_message, set_error_message) = create_signal(Option::<String>::None);
     let (is_loading, set_is_loading) = create_signal(false);
 
@@ -22,13 +22,13 @@ pub fn LoginPage() -> impl IntoView {
         set_is_loading.set(true);
 
         let email_val = email.get();
-        let password_val = password=[REDACTED_PASSWORD]
+        let password_val = password.get();
         let navigate = navigate.clone();
 
         spawn_local(async move {
             let req = LoginRequest {
                 email: email_val,
-                password=[REDACTED_PASSWORD]
+                password: password_val,
             };
 
             match post_public::<_, possible_shared::LoginResponse>("/api/v1/auth/login", &req).await {
@@ -55,37 +55,44 @@ pub fn LoginPage() -> impl IntoView {
 
     view! {
         <div class="login-page">
-            <h1>"Login POSsible"</h1>
-            <form on:submit=on_submit>
-                <div class="field">
-                    <label for="email">"Email"</label>
-                    <input
-                        id="email"
-                        type="email"
-                        required
-                        prop:value=email
-                        on:input=move |ev| set_email.set(event_target_value(&ev))
-                    />
+            <div class="login-card">
+                <div class="app-brand login-brand">
+                    <span class="brand-mark">"P"</span>
+                    <span class="brand-name">"POSsible"</span>
+                    <span class="brand-tag">"Kasir"</span>
                 </div>
-                <div class="field">
-                    <label for="password=[REDACTED_PASSWORD]
-                    <input
-                        id="password=[REDACTED_PASSWORD]
-                        type="password=[REDACTED_PASSWORD]
-                        required
-                        prop:value=password=[REDACTED_PASSWORD]
-                        on:input=move |ev| set_password=[REDACTED_PASSWORD]
-                    />
-                </div>
+                <h1>"Masuk untuk mulai berjualan"</h1>
+                <form on:submit=on_submit>
+                    <div class="field">
+                        <label for="email">"Email"</label>
+                        <input
+                            id="email"
+                            type="email"
+                            required
+                            prop:value=email
+                            on:input=move |ev| set_email.set(event_target_value(&ev))
+                        />
+                    </div>
+                    <div class="field">
+                        <label for="password">"Password"</label>
+                        <input
+                            id="password"
+                            type="password"
+                            required
+                            prop:value=password
+                            on:input=move |ev| set_password.set(event_target_value(&ev))
+                        />
+                    </div>
 
-                {move || error_message.get().map(|msg| view! {
-                    <p class="error-message">{msg}</p>
-                })}
+                    {move || error_message.get().map(|msg| view! {
+                        <p class="error-message">{msg}</p>
+                    })}
 
-                <button type="submit" disabled=is_loading>
-                    {move || if is_loading.get() { "Memproses..." } else { "Masuk" }}
-                </button>
-            </form>
+                    <button type="submit" disabled=is_loading>
+                        {move || if is_loading.get() { "Memproses..." } else { "Masuk" }}
+                    </button>
+                </form>
+            </div>
         </div>
     }
 }

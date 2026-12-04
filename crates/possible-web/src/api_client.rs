@@ -26,7 +26,9 @@ use crate::auth_state::{clear_session, get_access_token, get_refresh_token, save
 /// supaya tidak hardcode saat deploy ke domain production.
 const API_BASE_URL: &str = "http://localhost:3000";
 
-#[derive(Debug)]
+/// Serialize/Deserialize dibutuhkan karena hasil `create_resource` Leptos
+/// (mis. `Result<_, ApiClientError>`) wajib bisa diserialisasi.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum ApiClientError {
     Network(String),
     Api(ApiError),

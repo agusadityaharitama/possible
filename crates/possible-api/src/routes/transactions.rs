@@ -1,3 +1,4 @@
+use crate::error::AppError;
 use axum::extract::{Extension, Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -20,14 +21,14 @@ pub fn router() -> Router<AppState> {
         .route("/:id/void", post(void_transaction))
 }
 
-fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_err(code: &str, msg: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: msg.into(),
     })
 }
 
-fn process_err_to_api_err(e: ProcessTransactionError) -> Json<ApiError> {
+fn process_err_to_api_err(e: ProcessTransactionError) -> AppError {
     to_err(e.code(), e.to_string())
 }
 
@@ -44,7 +45,7 @@ async fn create_transaction(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Json(req): Json<CreateTransactionRequest>,
-) -> Result<Json<TransactionDto>, Json<ApiError>> {
+) -> Result<Json<TransactionDto>, AppError> {
     let dto = process_single_transaction(&state.pool, ctx.company_id, ctx.user_id, &req)
         .await
         .map_err(process_err_to_api_err)?;
@@ -56,10 +57,10 @@ async fn create_transaction(
 /// Dipanggil frontend segera setelah checkout berhasil (lihat pages/cart.rs).
 async fn get_receipt(
     State(state): State<AppState>,
-    Extension(_ctx): Extension<TenantContext>,
+    Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
-) -> Result<Json<ReceiptDto>, Json<ApiError>> {
-    let data = possible_db::repo::receipt::fetch_receipt_data(&state.pool, id)
+) -> Result<Json<ReceiptDto>, AppError> {
+    let data = possible_db::repo::receipt::fetch_receipt_data(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
         .ok_or_else(|| to_err("not_found", "Transaksi tidak ditemukan"))?;
@@ -129,11 +130,12 @@ fn default_history_limit() -> i64 {
 /// dari offline queue — lihat flag `recently_synced`).
 async fn list_transaction_history(
     State(state): State<AppState>,
-    Extension(_ctx): Extension<TenantContext>,
+    Extension(ctx): Extension<TenantContext>,
     Query(params): Query<TransactionHistoryQuery>,
-) -> Result<Json<Vec<TransactionHistoryItemDto>>, Json<ApiError>> {
+) -> Result<Json<Vec<TransactionHistoryItemDto>>, AppError> {
     let rows = possible_db::repo::transactions::list_transactions_for_outlet(
         &state.pool,
+        ctx.company_id,
         params.outlet_id,
         params.limit,
         params.offset,
@@ -171,7 +173,7 @@ async fn void_transaction(
     Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
     Json(req): Json<VoidTransactionRequest>,
-) -> Result<Json<()>, Json<ApiError>> {
+) -> Result<Json<()>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh void transaksi"));
     }
@@ -182,7 +184,7 @@ async fn void_transaction(
 
     let mut tx = state.pool.begin().await.map_err(|e| to_err("db_error", e.to_string()))?;
 
-    let (status, outlet_id) = possible_db::repo::transactions::lock_transaction_for_void(&mut tx, id)
+    let (status, outlet_id) = possible_db::repo::transactions::lock_transaction_for_void(&mut tx, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
         .ok_or_else(|| to_err("not_found", "Transaksi tidak ditemukan"))?;

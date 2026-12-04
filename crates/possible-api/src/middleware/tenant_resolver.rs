@@ -1,5 +1,7 @@
-//! Middleware untuk resolve tenant (company_id) dari JWT access token,
-//! lalu set `app.current_company_id` di session Postgres supaya RLS aktif.
+//! Middleware untuk resolve tenant (company_id) dari JWT access token dan
+//! menyisipkannya ke request sebagai `TenantContext`. Isolasi tenant di DB
+//! dijaga oleh filter `company_id` eksplisit di setiap query repo (lihat
+//! possible_db::repo::tenant), BUKAN oleh RLS.
 //! Dipasang di semua route internal `/api/v1/*` KECUALI `/api/v1/auth/*` dan
 //! `/api/v1/onboarding/*` (belum punya token saat itu).
 
@@ -56,9 +58,9 @@ pub async fn resolve_tenant(
     };
     req.extensions_mut().insert(context);
 
-    // Set RLS context di koneksi DB dilakukan di layer repo/handler yang butuh
-    // query — lihat possible_db::set_tenant_context(). Middleware ini hanya
-    // resolve identitas dari token, tidak memegang koneksi DB sendiri.
+    // Handler WAJIB meneruskan ctx.company_id ke setiap fungsi repo yang
+    // menyentuh data tenant. Middleware ini hanya resolve identitas dari
+    // token, tidak memegang koneksi DB sendiri.
 
     Ok(next.run(req).await)
 }

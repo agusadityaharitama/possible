@@ -104,7 +104,7 @@ pub struct OnboardingBasicInfoRequest {
     /// supaya company tidak pernah ada tanpa owner (hindari state "orphan company").
     pub owner_email: String,
     pub owner_full_name: String,
-    pub owner_password=[REDACTED_PASSWORD]
+    pub owner_password: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -511,6 +511,34 @@ pub struct OutletDto {
     pub id: Uuid,
     pub name: String,
     pub address: Option<String>,
+    #[serde(default)]
+    pub phone: Option<String>,
+    /// Default `true`: GET /outlets (tanpa include_inactive) hanya berisi outlet aktif.
+    #[serde(default = "default_true")]
+    pub is_active: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+/// POST /api/v1/outlets — master data outlet (owner/admin/supervisor).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateOutletRequest {
+    pub name: String,
+    pub address: Option<String>,
+    pub phone: Option<String>,
+}
+
+/// PUT /api/v1/outlets/:id — ubah data outlet. Nonaktifkan outlet lewat
+/// `is_active = false` (soft delete): outlet dirujuk transaksi, stock dan
+/// user, jadi tidak pernah dihapus permanen.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateOutletRequest {
+    pub name: String,
+    pub address: Option<String>,
+    pub phone: Option<String>,
+    pub is_active: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

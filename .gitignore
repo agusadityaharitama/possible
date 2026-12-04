@@ -1,0 +1,11 @@
+# Rust build output
+/target/
+
+# Secrets: database connection strings (Neon) and other env files
+.env
+.env.*
+!.env.example
+.neon
+
+# Output build trunk (possible-web)
+/crates/possible-web/dist/

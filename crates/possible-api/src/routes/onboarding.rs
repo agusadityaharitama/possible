@@ -4,6 +4,7 @@
 //! Endpoint ini TIDAK dilindungi tenant_resolver (user belum punya token saat
 //! daftar) — harus didaftarkan di luar middleware itu di router utama.
 
+use crate::error::AppError;
 use axum::extract::{Json, State};
 use axum::routing::post;
 use axum::Router;
@@ -15,7 +16,7 @@ use possible_shared::{
 use possible_tax::{check_pph_final_eligibility, PphFinalEligibility};
 use sqlx::Row;
 
-use crate::auth::hash_password=[REDACTED_PASSWORD]
+use crate::auth::hash_password;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -26,8 +27,8 @@ pub fn router() -> Router<AppState> {
         .route("/outlet", post(submit_outlet))
 }
 
-fn to_api_error(code: &str, message: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_api_error(code: &str, message: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: message.into(),
     })
@@ -39,8 +40,8 @@ fn to_api_error(code: &str, message: impl Into<String>) -> Json<ApiError> {
 async fn submit_basic_info(
     State(state): State<AppState>,
     Json(req): Json<OnboardingBasicInfoRequest>,
-) -> Result<Json<OnboardingBasicInfoResponse>, Json<ApiError>> {
-    let password_hash =[REDACTED_PASSWORD]
+) -> Result<Json<OnboardingBasicInfoResponse>, AppError> {
+    let password_hash = hash_password(&req.owner_password)
         .map_err(|e| to_api_error("hash_error", e.to_string()))?;
 
     let mut tx = state
@@ -98,7 +99,7 @@ async fn submit_basic_info(
 async fn submit_tax_profile(
     State(state): State<AppState>,
     Json(req): Json<OnboardingTaxProfileRequest>,
-) -> Result<Json<TaxEligibilityPreview>, Json<ApiError>> {
+) -> Result<Json<TaxEligibilityPreview>, AppError> {
     let needs_registration_date = !matches!(req.legal_entity_type, LegalEntityType::Individual);
     if needs_registration_date && req.registered_at.is_none() {
         return Err(to_api_error(
@@ -174,7 +175,7 @@ async fn submit_tax_profile(
 async fn confirm_tax_profile(
     State(state): State<AppState>,
     Json(req): Json<OnboardingConfirmTaxProfileRequest>,
-) -> Result<Json<()>, Json<ApiError>> {
+) -> Result<Json<()>, AppError> {
     let row = sqlx::query(
         r#"SELECT legal_entity_type, registered_at FROM companies WHERE id = $1"#,
     )
@@ -221,7 +222,7 @@ async fn confirm_tax_profile(
 async fn submit_outlet(
     State(state): State<AppState>,
     Json(req): Json<OnboardingOutletRequest>,
-) -> Result<Json<()>, Json<ApiError>> {
+) -> Result<Json<()>, AppError> {
     let mut tx = state
         .pool
         .begin()

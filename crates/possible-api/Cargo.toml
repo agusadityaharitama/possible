@@ -9,7 +9,6 @@ possible-db = { path = "../possible-db" }
 possible-payment = { path = "../possible-payment" }
 possible-shared = { path = "../possible-shared" }
 possible-tax = { path = "../possible-tax" }
-serde_json.workspace = true
 
 tokio.workspace = true
 axum.workspace = true
@@ -30,6 +29,7 @@ thiserror.workspace = true
 sha2 = "0.10"
 hex = "0.4"
 dashmap = "6"
+dotenvy = "0.15"
 
 [[bin]]
 name = "possible-api"
