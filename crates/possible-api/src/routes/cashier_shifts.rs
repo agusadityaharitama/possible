@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::middleware::TenantContext;
 use crate::state::AppState;
+use crate::tenant_guard::ensure_outlet;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -65,7 +66,7 @@ async fn list_shift_report(
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh melihat laporan shift"));
     }
 
-    let rows = possible_db::repo::cashier_shifts::list_shifts_with_cashier_name(&state.pool, params.outlet_id, params.limit)
+    let rows = possible_db::repo::cashier_shifts::list_shifts_with_cashier_name(&state.pool, ctx.company_id, params.outlet_id, params.limit)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
 
@@ -101,6 +102,8 @@ async fn open_shift(
             format!("Anda masih punya shift terbuka (id: {}) — tutup shift itu dulu sebelum membuka yang baru", existing.id),
         ));
     }
+
+    ensure_outlet(&state.pool, ctx.company_id, req.outlet_id).await?;
 
     let row = possible_db::repo::cashier_shifts::open_shift(&state.pool, ctx.company_id, req.outlet_id, ctx.user_id, req.opening_cash)
         .await

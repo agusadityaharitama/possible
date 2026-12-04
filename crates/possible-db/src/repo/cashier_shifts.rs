@@ -170,6 +170,7 @@ pub async fn close_shift(
 
 pub async fn list_shifts_for_outlet(
     pool: &PgPool,
+    company_id: Uuid,
     outlet_id: Uuid,
     limit: i64,
 ) -> Result<Vec<CashierShiftRow>, sqlx::Error> {
@@ -178,13 +179,14 @@ pub async fn list_shifts_for_outlet(
         SELECT id, outlet_id, cashier_id, opening_cash, closing_cash, expected_cash,
                cash_difference, opened_at, closed_at, status
         FROM cashier_shifts
-        WHERE outlet_id = $1
+        WHERE outlet_id = $1 AND company_id = $3
         ORDER BY opened_at DESC
         LIMIT $2
         "#,
     )
     .bind(outlet_id)
     .bind(limit)
+    .bind(company_id)
     .fetch_all(pool)
     .await
 }
@@ -208,6 +210,7 @@ pub struct CashierShiftWithCashierName {
 /// (tanpa join) dipertahankan untuk caller yang hanya butuh data shift murni.
 pub async fn list_shifts_with_cashier_name(
     pool: &PgPool,
+    company_id: Uuid,
     outlet_id: Uuid,
     limit: i64,
 ) -> Result<Vec<CashierShiftWithCashierName>, sqlx::Error> {
@@ -218,13 +221,14 @@ pub async fn list_shifts_with_cashier_name(
                cs.opened_at, cs.closed_at, cs.status
         FROM cashier_shifts cs
         JOIN users u ON u.id = cs.cashier_id
-        WHERE cs.outlet_id = $1
+        WHERE cs.outlet_id = $1 AND cs.company_id = $3
         ORDER BY cs.opened_at DESC
         LIMIT $2
         "#,
     )
     .bind(outlet_id)
     .bind(limit)
+    .bind(company_id)
     .fetch_all(pool)
     .await
 }

@@ -39,6 +39,10 @@ pub fn set_session_cookies(access_token: &str, refresh_token: &str) {
 
     if let Ok(value) = access_cookie.parse() {
         response_options.insert_header(header::SET_COOKIE, value);
+    }
+    if let Ok(value) = refresh_cookie.parse() {
+        response_options.append_header(header::SET_COOKIE, value);
+    }
 }
 
 fn api_base_url() -> String {
@@ -111,9 +115,6 @@ where
         .send()
         .await
         .map_err(|e| format!("Gagal menghubungi API setelah refresh: {e}"))
-}
-        response_options.append_header(header::SET_COOKIE, value);
-    }
 }
 
 /// Hapus cookie session — dipanggil saat logout. Max-Age=0 adalah cara standar

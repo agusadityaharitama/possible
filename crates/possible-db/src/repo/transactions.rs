@@ -119,12 +119,14 @@ pub struct ProductForSale {
 
 pub async fn find_product_for_sale(
     conn: &mut PgConnection,
+    company_id: Uuid,
     product_id: Uuid,
 ) -> Result<Option<ProductForSale>, sqlx::Error> {
     let row = sqlx::query(
-        r#"SELECT name, sell_price, tax_inclusive, track_stock FROM products WHERE id = $1 AND is_active = true"#,
+        r#"SELECT name, sell_price, tax_inclusive, track_stock FROM products WHERE id = $1 AND company_id = $2 AND is_active = true"#,
     )
     .bind(product_id)
+    .bind(company_id)
     .fetch_optional(&mut *conn)
     .await?;
 
@@ -146,6 +148,7 @@ pub async fn find_product_for_sale(
 /// ada parameter filter khusus di sini, fungsi ini selalu balas semua transaksi.
 pub async fn list_transactions_for_outlet(
     pool: &PgPool,
+    company_id: Uuid,
     outlet_id: Uuid,
     limit: i64,
     offset: i64,
@@ -156,7 +159,7 @@ pub async fn list_transactions_for_outlet(
                channel, invoice_number, status, subtotal, discount_total,
                tax_total, grand_total, created_at_client, synced_at
         FROM transactions
-        WHERE outlet_id = $1
+        WHERE outlet_id = $1 AND company_id = $4
         ORDER BY created_at_client DESC
         LIMIT $2 OFFSET $3
         "#,
@@ -164,6 +167,7 @@ pub async fn list_transactions_for_outlet(
     .bind(outlet_id)
     .bind(limit)
     .bind(offset)
+    .bind(company_id)
     .fetch_all(pool)
     .await
 }
@@ -178,14 +182,21 @@ pub struct TransactionItemForVoid {
 /// Ambil status transaksi + outlet_id dengan row lock (`FOR UPDATE`) — dipanggil
 /// SEBELUM void, untuk mencegah dua request void bersamaan pada transaksi yang
 /// sama memproses dua kali (misal admin double-klik tombol void).
+/// Filter company_id di sini adalah GERBANG tenant untuk seluruh alur void:
+/// list_items_for_void & mark_transaction_voided hanya dipanggil setelah ini
+/// mengembalikan Some, di DB transaction yang sama.
 pub async fn lock_transaction_for_void(
     conn: &mut PgConnection,
+    company_id: Uuid,
     transaction_id: Uuid,
 ) -> Result<Option<(String, Uuid)>, sqlx::Error> {
-    let row = sqlx::query(r#"SELECT status, outlet_id FROM transactions WHERE id = $1 FOR UPDATE"#)
-        .bind(transaction_id)
-        .fetch_optional(&mut *conn)
-        .await?;
+    let row = sqlx::query(
+        r#"SELECT status, outlet_id FROM transactions WHERE id = $1 AND company_id = $2 FOR UPDATE"#,
+    )
+    .bind(transaction_id)
+    .bind(company_id)
+    .fetch_optional(&mut *conn)
+    .await?;
 
     Ok(row.map(|r| (r.get("status"), r.get("outlet_id"))))
 }

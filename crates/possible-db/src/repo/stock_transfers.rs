@@ -105,13 +105,18 @@ pub async fn create_stock_transfer(
 /// (barang secara fisik berangkat). Validasi stock cukup dengan row lock,
 /// sama seperti saat jual (mencegah oversell/overcommit saat ada transaksi
 /// penjualan bersamaan di outlet asal untuk produk yang sama).
-pub async fn dispatch_stock_transfer(pool: &PgPool, transfer_id: Uuid) -> Result<(), sqlx::Error> {
+pub async fn dispatch_stock_transfer(
+    pool: &PgPool,
+    company_id: Uuid,
+    transfer_id: Uuid,
+) -> Result<(), sqlx::Error> {
     let mut tx = pool.begin().await?;
 
     let transfer = sqlx::query(
-        r#"SELECT company_id, from_outlet_id, status FROM stock_transfers WHERE id = $1 FOR UPDATE"#,
+        r#"SELECT from_outlet_id, status FROM stock_transfers WHERE id = $1 AND company_id = $2 FOR UPDATE"#,
     )
     .bind(transfer_id)
+    .bind(company_id)
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(sqlx::Error::RowNotFound)?;
@@ -124,7 +129,6 @@ pub async fn dispatch_stock_transfer(pool: &PgPool, transfer_id: Uuid) -> Result
         )));
     }
 
-    let company_id: Uuid = transfer.get("company_id");
     let from_outlet_id: Uuid = transfer.get("from_outlet_id");
 
     let items = sqlx::query(
@@ -204,13 +208,18 @@ pub async fn dispatch_stock_transfer(pool: &PgPool, transfer_id: Uuid) -> Result
 /// Transisi 'in_transit' -> 'completed': TAMBAH stock di outlet tujuan
 /// (barang secara fisik diterima). Tidak ada validasi stock di sini karena
 /// menambah stock tidak pernah bisa "kurang".
-pub async fn complete_stock_transfer(pool: &PgPool, transfer_id: Uuid) -> Result<(), sqlx::Error> {
+pub async fn complete_stock_transfer(
+    pool: &PgPool,
+    company_id: Uuid,
+    transfer_id: Uuid,
+) -> Result<(), sqlx::Error> {
     let mut tx = pool.begin().await?;
 
     let transfer = sqlx::query(
-        r#"SELECT company_id, to_outlet_id, status FROM stock_transfers WHERE id = $1 FOR UPDATE"#,
+        r#"SELECT to_outlet_id, status FROM stock_transfers WHERE id = $1 AND company_id = $2 FOR UPDATE"#,
     )
     .bind(transfer_id)
+    .bind(company_id)
     .fetch_optional(&mut *tx)
     .await?
     .ok_or(sqlx::Error::RowNotFound)?;
@@ -223,7 +232,6 @@ pub async fn complete_stock_transfer(pool: &PgPool, transfer_id: Uuid) -> Result
         )));
     }
 
-    let company_id: Uuid = transfer.get("company_id");
     let to_outlet_id: Uuid = transfer.get("to_outlet_id");
 
     let items = sqlx::query(
@@ -285,11 +293,16 @@ pub async fn complete_stock_transfer(pool: &PgPool, transfer_id: Uuid) -> Result
 /// berpindah sama sekali). Kalau sudah 'in_transit', harus di-complete dulu baru
 /// bisa dipikirkan retur terpisah — TIDAK ada "cancel di tengah jalan" supaya
 /// tidak ada state ambigu soal barang fisik ada di mana.
-pub async fn cancel_stock_transfer(pool: &PgPool, transfer_id: Uuid) -> Result<(), sqlx::Error> {
+pub async fn cancel_stock_transfer(
+    pool: &PgPool,
+    company_id: Uuid,
+    transfer_id: Uuid,
+) -> Result<(), sqlx::Error> {
     let result = sqlx::query(
-        r#"UPDATE stock_transfers SET status = 'cancelled' WHERE id = $1 AND status = 'pending'"#,
+        r#"UPDATE stock_transfers SET status = 'cancelled' WHERE id = $1 AND company_id = $2 AND status = 'pending'"#,
     )
     .bind(transfer_id)
+    .bind(company_id)
     .execute(pool)
     .await?;
 
@@ -328,17 +341,22 @@ pub async fn list_stock_transfers(
 
 pub async fn list_stock_transfer_items(
     pool: &PgPool,
+    company_id: Uuid,
     stock_transfer_id: Uuid,
 ) -> Result<Vec<StockTransferItemWithProductName>, sqlx::Error> {
+    // stock_transfer_items tidak punya company_id — filter tenant lewat
+    // header stock_transfers.
     sqlx::query_as::<_, StockTransferItemWithProductName>(
         r#"
         SELECT sti.product_id, p.name AS product_name, sti.variant_id, sti.quantity
         FROM stock_transfer_items sti
+        JOIN stock_transfers st ON st.id = sti.stock_transfer_id
         JOIN products p ON p.id = sti.product_id
-        WHERE sti.stock_transfer_id = $1
+        WHERE sti.stock_transfer_id = $1 AND st.company_id = $2
         "#,
     )
     .bind(stock_transfer_id)
+    .bind(company_id)
     .fetch_all(pool)
     .await
 }

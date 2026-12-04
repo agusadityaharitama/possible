@@ -27,6 +27,7 @@ use uuid::Uuid;
 
 use crate::middleware::TenantContext;
 use crate::state::AppState;
+use crate::tenant_guard::ensure_outlet;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -79,6 +80,10 @@ async fn create_charge(
         }
     };
 
+    // Cek outlet SEBELUM memanggil gateway — jangan sampai charge sungguhan
+    // terbuat di Xendit untuk outlet milik company lain.
+    ensure_outlet(&state.pool, ctx.company_id, req.outlet_id).await?;
+
     // reference_id yang dikirim ke gateway adalah UUID baru (bukan transaction_id,
     // karena transaction belum dibuat di titik ini) — dipakai gateway sebagai
     // identitas charge, kita simpan hasilnya (gateway_charge_id) untuk query balik.
@@ -118,10 +123,10 @@ async fn create_charge(
 /// setelah menampilkan QR code ke pelanggan.
 async fn get_charge_status(
     State(state): State<AppState>,
-    Extension(_ctx): Extension<TenantContext>,
+    Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
 ) -> Result<Json<ChargeDto>, Json<ApiError>> {
-    let row = possible_db::repo::payment_charges::find_charge_by_id(&state.pool, id)
+    let row = possible_db::repo::payment_charges::find_charge_by_id(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
         .ok_or_else(|| to_err("not_found", "Charge tidak ditemukan"))?;

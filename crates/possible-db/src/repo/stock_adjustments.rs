@@ -19,19 +19,24 @@ pub struct StockLevelWithProduct {
 /// halaman "stock saat ini" di admin dashboard.
 pub async fn list_stock_for_outlet(
     pool: &PgPool,
+    company_id: Uuid,
     outlet_id: Uuid,
 ) -> Result<Vec<StockLevelWithProduct>, sqlx::Error> {
+    // stock_levels tidak punya company_id sendiri — filter tenant lewat
+    // join ke outlets (sama seperti repo/dashboard.rs).
     sqlx::query_as::<_, StockLevelWithProduct>(
         r#"
         SELECT sl.product_id, sl.variant_id, p.name AS product_name,
                sl.quantity, sl.min_stock_alert
         FROM stock_levels sl
+        JOIN outlets o ON o.id = sl.outlet_id
         JOIN products p ON p.id = sl.product_id
-        WHERE sl.outlet_id = $1
+        WHERE sl.outlet_id = $1 AND o.company_id = $2
         ORDER BY p.name
         "#,
     )
     .bind(outlet_id)
+    .bind(company_id)
     .fetch_all(pool)
     .await
 }
@@ -106,6 +111,7 @@ pub struct StockMovementRow {
 
 pub async fn list_movements_for_outlet(
     pool: &PgPool,
+    company_id: Uuid,
     outlet_id: Uuid,
     limit: i64,
 ) -> Result<Vec<StockMovementRow>, sqlx::Error> {
@@ -113,13 +119,14 @@ pub async fn list_movements_for_outlet(
         r#"
         SELECT id, product_id, variant_id, movement_type, quantity, note, created_at
         FROM stock_movements
-        WHERE outlet_id = $1
+        WHERE outlet_id = $1 AND company_id = $3
         ORDER BY created_at DESC
         LIMIT $2
         "#,
     )
     .bind(outlet_id)
     .bind(limit)
+    .bind(company_id)
     .fetch_all(pool)
     .await
 }

@@ -37,6 +37,7 @@ pub struct ReceiptData {
 
 pub async fn fetch_receipt_data(
     pool: &PgPool,
+    company_id: Uuid,
     transaction_id: Uuid,
 ) -> Result<Option<ReceiptData>, sqlx::Error> {
     let header = sqlx::query(
@@ -51,13 +52,16 @@ pub async fn fetch_receipt_data(
         JOIN companies c ON c.id = t.company_id
         JOIN outlets o ON o.id = t.outlet_id
         JOIN users u ON u.id = t.cashier_id
-        WHERE t.id = $1
+        WHERE t.id = $1 AND t.company_id = $2
         "#,
     )
     .bind(transaction_id)
+    .bind(company_id)
     .fetch_optional(pool)
     .await?;
 
+    // Item & pembayaran di bawah hanya diambil SETELAH header lolos filter
+    // company_id di atas — transaksi milik company lain berhenti di sini.
     let header = match header {
         Some(h) => h,
         None => return Ok(None),

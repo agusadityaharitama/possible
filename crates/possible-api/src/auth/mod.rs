@@ -1,5 +1,5 @@
 pub mod jwt;
-pub mod password=[REDACTED_PASSWORD]
+pub mod password;
 
 pub use jwt::*;
-pub use password=[REDACTED_PASSWORD]
+pub use password::*;

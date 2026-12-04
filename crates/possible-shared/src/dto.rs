@@ -104,7 +104,7 @@ pub struct OnboardingBasicInfoRequest {
     /// supaya company tidak pernah ada tanpa owner (hindari state "orphan company").
     pub owner_email: String,
     pub owner_full_name: String,
-    pub owner_password=[REDACTED_PASSWORD]
+    pub owner_password: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

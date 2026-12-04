@@ -4,37 +4,40 @@ use uuid::Uuid;
 
 use crate::models::ProductRow;
 
-pub async fn list_products(pool: &PgPool) -> Result<Vec<ProductRow>, sqlx::Error> {
-    // RLS menyaring by company_id — caller harus sudah set_tenant_context().
+pub async fn list_products(pool: &PgPool, company_id: Uuid) -> Result<Vec<ProductRow>, sqlx::Error> {
+    // Filter company_id EKSPLISIT — jangan andalkan RLS (lihat repo/tenant.rs).
     sqlx::query_as::<_, ProductRow>(
         r#"
         SELECT id, company_id, category_id, sku, barcode, name, unit,
                cost_price, sell_price, tax_inclusive, track_stock, is_active
         FROM products
-        WHERE is_active = true
+        WHERE company_id = $1 AND is_active = true
         ORDER BY name
         "#,
     )
+    .bind(company_id)
     .fetch_all(pool)
     .await
 }
 
-pub async fn find_by_id(pool: &PgPool, id: Uuid) -> Result<Option<ProductRow>, sqlx::Error> {
+pub async fn find_by_id(pool: &PgPool, company_id: Uuid, id: Uuid) -> Result<Option<ProductRow>, sqlx::Error> {
     sqlx::query_as::<_, ProductRow>(
         r#"
         SELECT id, company_id, category_id, sku, barcode, name, unit,
                cost_price, sell_price, tax_inclusive, track_stock, is_active
         FROM products
-        WHERE id = $1
+        WHERE id = $1 AND company_id = $2
         "#,
     )
     .bind(id)
+    .bind(company_id)
     .fetch_optional(pool)
     .await
 }
 
 pub async fn list_by_category(
     pool: &PgPool,
+    company_id: Uuid,
     category_id: Uuid,
 ) -> Result<Vec<ProductRow>, sqlx::Error> {
     sqlx::query_as::<_, ProductRow>(
@@ -42,17 +45,19 @@ pub async fn list_by_category(
         SELECT id, company_id, category_id, sku, barcode, name, unit,
                cost_price, sell_price, tax_inclusive, track_stock, is_active
         FROM products
-        WHERE category_id = $1 AND is_active = true
+        WHERE category_id = $1 AND company_id = $2 AND is_active = true
         ORDER BY name
         "#,
     )
     .bind(category_id)
+    .bind(company_id)
     .fetch_all(pool)
     .await
 }
 
 pub async fn find_by_barcode(
     pool: &PgPool,
+    company_id: Uuid,
     barcode: &str,
 ) -> Result<Option<ProductRow>, sqlx::Error> {
     sqlx::query_as::<_, ProductRow>(
@@ -60,10 +65,11 @@ pub async fn find_by_barcode(
         SELECT id, company_id, category_id, sku, barcode, name, unit,
                cost_price, sell_price, tax_inclusive, track_stock, is_active
         FROM products
-        WHERE barcode = $1 AND is_active = true
+        WHERE barcode = $1 AND company_id = $2 AND is_active = true
         "#,
     )
     .bind(barcode)
+    .bind(company_id)
     .fetch_optional(pool)
     .await
 }
@@ -110,6 +116,7 @@ pub async fn insert_product(
 #[allow(clippy::too_many_arguments)]
 pub async fn update_product(
     pool: &PgPool,
+    company_id: Uuid,
     id: Uuid,
     category_id: Option<Uuid>,
     name: &str,
@@ -125,7 +132,7 @@ pub async fn update_product(
         UPDATE products
         SET category_id = $1, name = $2, barcode = $3, unit = $4, cost_price = $5,
             sell_price = $6, tax_inclusive = $7, track_stock = $8, updated_at = now()
-        WHERE id = $9
+        WHERE id = $9 AND company_id = $10
         RETURNING id, company_id, category_id, sku, barcode, name, unit,
                   cost_price, sell_price, tax_inclusive, track_stock, is_active
         "#,
@@ -139,6 +146,7 @@ pub async fn update_product(
     .bind(tax_inclusive)
     .bind(track_stock)
     .bind(id)
+    .bind(company_id)
     .fetch_optional(pool)
     .await
 }
@@ -146,9 +154,10 @@ pub async fn update_product(
 /// Soft delete — set is_active = false, BUKAN hapus baris, supaya histori
 /// transaction_items (yang snapshot nama produk tapi masih reference product_id)
 /// tetap valid dan tidak pernah terkena foreign key error.
-pub async fn deactivate_product(pool: &PgPool, id: Uuid) -> Result<bool, sqlx::Error> {
-    let result = sqlx::query(r#"UPDATE products SET is_active = false WHERE id = $1"#)
+pub async fn deactivate_product(pool: &PgPool, company_id: Uuid, id: Uuid) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(r#"UPDATE products SET is_active = false WHERE id = $1 AND company_id = $2"#)
         .bind(id)
+        .bind(company_id)
         .execute(pool)
         .await?;
 

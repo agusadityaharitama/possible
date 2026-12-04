@@ -250,11 +250,14 @@ pub async fn list_tax_periods(
 /// Kunci periode — biasanya dipanggil manual oleh owner/admin setelah yakin
 /// data sudah final (misal akhir bulan setelah semua transaksi direkonsiliasi).
 /// Setelah locked, generate_or_refresh_tax_period akan menolak perubahan lagi.
-pub async fn lock_tax_period(pool: &PgPool, tax_period_id: Uuid) -> Result<bool, sqlx::Error> {
-    let result = sqlx::query(r#"UPDATE tax_periods SET status = 'locked' WHERE id = $1 AND status != 'locked'"#)
-        .bind(tax_period_id)
-        .execute(pool)
-        .await?;
+pub async fn lock_tax_period(pool: &PgPool, company_id: Uuid, tax_period_id: Uuid) -> Result<bool, sqlx::Error> {
+    let result = sqlx::query(
+        r#"UPDATE tax_periods SET status = 'locked' WHERE id = $1 AND company_id = $2 AND status != 'locked'"#,
+    )
+    .bind(tax_period_id)
+    .bind(company_id)
+    .execute(pool)
+    .await?;
 
     Ok(result.rows_affected() > 0)
 }

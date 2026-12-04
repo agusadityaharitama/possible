@@ -4,6 +4,7 @@
 
 use leptos::*;
 use leptos_router::{use_navigate, ActionForm};
+#[cfg(feature = "ssr")]
 use possible_shared::LoginRequest;
 
 #[cfg(feature = "ssr")]
@@ -15,9 +16,9 @@ fn api_base_url() -> String {
 }
 
 #[server]
-pub async fn login_admin(email: String, password=[REDACTED_PASSWORD] Result<(), ServerFnError> {
+pub async fn login_admin(email: String, password: String) -> Result<(), ServerFnError> {
     let client = reqwest::Client::new();
-    let req = LoginRequest { email, password=[REDACTED_PASSWORD]
+    let req = LoginRequest { email, password };
 
     let response = client
         .post(format!("{}/api/v1/auth/login", api_base_url()))
@@ -79,8 +80,8 @@ pub fn AdminLoginPage() -> impl IntoView {
                     <input id="email" type="email" name="email" required />
                 </div>
                 <div class="dashboard-card">
-                    <label for="password=[REDACTED_PASSWORD]
-                    <input id="password=[REDACTED_PASSWORD] type="password=[REDACTED_PASSWORD] name="password=[REDACTED_PASSWORD] required />
+                    <label for="password">"Password"</label>
+                    <input id="password" type="password" name="password" required />
                 </div>
                 <button type="submit">"Masuk"</button>
             </ActionForm>

@@ -17,6 +17,7 @@ use uuid::Uuid;
 
 use crate::middleware::TenantContext;
 use crate::state::AppState;
+use crate::tenant_guard::ensure_outlet;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -66,6 +67,9 @@ async fn upload_qris_asset(
             "Hanya owner/admin/supervisor yang boleh mengubah QRIS statis outlet",
         ));
     }
+    // Cek SEBELUM menulis file ke disk — outlet milik company lain tidak
+    // boleh sampai membuat folder/file di bawah upload root.
+    ensure_outlet(&state.pool, ctx.company_id, outlet_id).await?;
 
     let mut file_bytes: Option<Bytes> = None;
     let mut content_type = String::new();
@@ -143,10 +147,10 @@ async fn upload_qris_asset(
 /// perlu ditampilkan di pilihan metode bayar.
 async fn get_qris_asset_metadata(
     State(state): State<AppState>,
-    Extension(_ctx): Extension<TenantContext>,
+    Extension(ctx): Extension<TenantContext>,
     Path(outlet_id): Path<Uuid>,
 ) -> Result<Json<OutletQrisAssetDto>, Json<ApiError>> {
-    let row = possible_db::repo::qris_assets::find_active_qris_asset(&state.pool, outlet_id)
+    let row = possible_db::repo::qris_assets::find_active_qris_asset(&state.pool, ctx.company_id, outlet_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
         .ok_or_else(|| to_err("not_found", "Outlet ini belum punya QRIS statis"))?;
@@ -160,17 +164,16 @@ async fn get_qris_asset_metadata(
 }
 
 /// GET /api/v1/outlets/:outlet_id/qris-image — serve file gambar langsung.
-/// Tidak pakai Extension<TenantContext> secara ketat untuk company match
-/// karena gambar ini perlu ditampilkan ke PELANGGAN juga (lewat <img> tag
-/// di browser kasir) — tapi tetap lewat tenant_resolver (perlu JWT valid),
-/// jadi tidak benar-benar publik, hanya tidak divalidasi company_id-nya
-/// secara eksplisit di handler ini (RLS di query sudah menjaga data lain).
+/// Gambar ditampilkan ke PELANGGAN lewat <img> di browser kasir, tapi request-
+/// nya tetap dari kasir yang login (lewat tenant_resolver, perlu JWT valid),
+/// jadi company_id dari token tetap dipakai untuk filter: kasir company A
+/// tidak bisa mengambil QRIS outlet company B.
 async fn serve_qris_image(
     State(state): State<AppState>,
-    Extension(_ctx): Extension<TenantContext>,
+    Extension(ctx): Extension<TenantContext>,
     Path(outlet_id): Path<Uuid>,
 ) -> Result<impl IntoResponse, Json<ApiError>> {
-    let row = possible_db::repo::qris_assets::find_active_qris_asset(&state.pool, outlet_id)
+    let row = possible_db::repo::qris_assets::find_active_qris_asset(&state.pool, ctx.company_id, outlet_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
         .ok_or_else(|| to_err("not_found", "Outlet ini belum punya QRIS statis"))?;

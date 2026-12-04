@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use crate::middleware::TenantContext;
 use crate::state::AppState;
+use crate::tenant_guard::ensure_category;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -40,16 +41,7 @@ async fn list_products(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
 ) -> Result<Json<Vec<ProductDto>>, Json<ApiError>> {
-    let mut conn = state
-        .pool
-        .acquire()
-        .await
-        .map_err(|e| to_err("db_error", e.to_string()))?;
-    possible_db::set_tenant_context(&mut conn, ctx.company_id)
-        .await
-        .map_err(|e| to_err("db_error", e.to_string()))?;
-
-    let rows = possible_db::repo::products::list_products(&state.pool)
+    let rows = possible_db::repo::products::list_products(&state.pool, ctx.company_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
 
@@ -65,6 +57,7 @@ async fn create_product(
     if !ctx.can_manage_master_data() {
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh menambah produk"));
     }
+    ensure_category(&state.pool, ctx.company_id, req.category_id).await?;
 
     let row = possible_db::repo::products::insert_product(
         &state.pool,
@@ -88,10 +81,10 @@ async fn create_product(
 /// GET /api/v1/products/:id
 async fn get_product(
     State(state): State<AppState>,
-    Extension(_ctx): Extension<TenantContext>,
+    Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
 ) -> Result<Json<ProductDto>, Json<ApiError>> {
-    let row = possible_db::repo::products::find_by_id(&state.pool, id)
+    let row = possible_db::repo::products::find_by_id(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
         .ok_or_else(|| to_err("not_found", "Produk tidak ditemukan"))?;
@@ -115,13 +108,15 @@ async fn update_product(
     }
 
     // Ambil harga SEBELUM update, untuk dibandingkan dengan harga baru.
-    let before = possible_db::repo::products::find_by_id(&state.pool, id)
+    let before = possible_db::repo::products::find_by_id(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
         .ok_or_else(|| to_err("not_found", "Produk tidak ditemukan"))?;
+    ensure_category(&state.pool, ctx.company_id, req.category_id).await?;
 
     let row = possible_db::repo::products::update_product(
         &state.pool,
+        ctx.company_id,
         id,
         req.category_id,
         &req.name,
@@ -175,7 +170,7 @@ async fn delete_product(
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh menghapus produk"));
     }
 
-    let deactivated = possible_db::repo::products::deactivate_product(&state.pool, id)
+    let deactivated = possible_db::repo::products::deactivate_product(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
 
@@ -189,10 +184,10 @@ async fn delete_product(
 /// GET /api/v1/products/barcode/:code — untuk scan barcode di kasir
 async fn get_product_by_barcode(
     State(state): State<AppState>,
-    Extension(_ctx): Extension<TenantContext>,
+    Extension(ctx): Extension<TenantContext>,
     Path(code): Path<String>,
 ) -> Result<Json<ProductDto>, Json<ApiError>> {
-    let row = possible_db::repo::products::find_by_barcode(&state.pool, &code)
+    let row = possible_db::repo::products::find_by_barcode(&state.pool, ctx.company_id, &code)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
         .ok_or_else(|| to_err("not_found", "Produk dengan barcode tersebut tidak ditemukan"))?;

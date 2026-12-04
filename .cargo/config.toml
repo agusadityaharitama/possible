@@ -1,0 +1,4 @@
+# Pilih versi dependency yang kompatibel dengan toolchain yang dipin di
+# rust-toolchain.toml (beberapa crate terbaru butuh Rust >= 1.89).
+[resolver]
+incompatible-rust-versions = "fallback"

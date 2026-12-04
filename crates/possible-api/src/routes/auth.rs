@@ -26,7 +26,7 @@ async fn login(
     State(state): State<AppState>,
     Json(req): Json<LoginRequest>,
 ) -> Result<Json<LoginResponse>, Json<ApiError>> {
-    let candidates = possible_db::find_by_email_any_company(&state.pool, &req.email)
+    let candidates = possible_db::repo::users::find_by_email_any_company(&state.pool, &req.email)
         .await
         .map_err(|e| to_api_error("db_error", e.to_string()))?;
 

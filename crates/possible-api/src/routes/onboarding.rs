@@ -15,7 +15,7 @@ use possible_shared::{
 use possible_tax::{check_pph_final_eligibility, PphFinalEligibility};
 use sqlx::Row;
 
-use crate::auth::hash_password=[REDACTED_PASSWORD]
+use crate::auth::hash_password;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -40,7 +40,7 @@ async fn submit_basic_info(
     State(state): State<AppState>,
     Json(req): Json<OnboardingBasicInfoRequest>,
 ) -> Result<Json<OnboardingBasicInfoResponse>, Json<ApiError>> {
-    let password_hash =[REDACTED_PASSWORD]
+    let password_hash = hash_password(&req.owner_password)
         .map_err(|e| to_api_error("hash_error", e.to_string()))?;
 
     let mut tx = state

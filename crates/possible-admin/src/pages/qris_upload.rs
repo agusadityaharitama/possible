@@ -9,7 +9,6 @@
 //! user tidak perlu login ulang manual setiap 15 menit.
 
 use leptos::*;
-use leptos_router::ActionForm;
 use possible_shared::{OutletDto, OutletQrisAssetDto};
 
 #[cfg(feature = "ssr")]
@@ -64,7 +63,7 @@ pub async fn get_qris_asset_for_outlet(outlet_id: String) -> Result<Option<Outle
     Ok(Some(asset))
 }
 
-/// Server function untuk upload — menerima bytes file dari ActionForm
+/// Server function untuk upload — menerima bytes file dari form HTML
 /// (multipart/form-data native HTML form, leptos_router handle parsing-nya),
 /// proxy ke possible-api sebagai multipart request juga.
 ///
@@ -73,8 +72,8 @@ pub async fn get_qris_asset_for_outlet(outlet_id: String) -> Result<Option<Outle
 /// ulang `data` yang sama — bytes file di-buffer dulu ke memory (`file_bytes`)
 /// SEBELUM authed_request_with_refresh dipanggil, supaya retry memakai body
 /// yang sudah di-buffer, bukan stream yang sudah terpakai.
-#[server(input = leptos::server_fn::codec::MultipartFormData)]
-pub async fn upload_qris_image(data: leptos::server_fn::codec::MultipartData) -> Result<(), ServerFnError> {
+#[server(input = server_fn::codec::MultipartFormData)]
+pub async fn upload_qris_image(data: server_fn::codec::MultipartData) -> Result<(), ServerFnError> {
     let mut multipart = data.into_inner().ok_or_else(|| ServerFnError::new("Data multipart tidak ada"))?;
 
     let mut outlet_id = String::new();
@@ -93,7 +92,7 @@ pub async fn upload_qris_image(data: leptos::server_fn::codec::MultipartData) ->
             outlet_id = String::from_utf8_lossy(&buf).to_string();
         } else if name == "file" {
             file_name = field.file_name().unwrap_or("qris.png").to_string();
-            content_type = field.content_type().unwrap_or("image/png").to_string();
+            content_type = field.content_type().map(|m| m.to_string()).unwrap_or_else(|| "image/png".to_string());
             let mut buf = Vec::new();
             while let Ok(Some(chunk)) = field.chunk().await {
                 buf.extend_from_slice(&chunk);
@@ -139,12 +138,11 @@ pub async fn upload_qris_image(data: leptos::server_fn::codec::MultipartData) ->
 #[component]
 pub fn QrisUploadPage() -> impl IntoView {
     let outlets = create_resource(|| (), |_| list_outlets_for_admin());
-    let upload_action = create_server_action::<UploadQrisImage>();
     let (selected_outlet, set_selected_outlet) = create_signal(String::new());
 
     let current_asset = create_resource(
-        move || (selected_outlet.get(), upload_action.version().get()),
-        |(outlet_id, _)| async move {
+        move || selected_outlet.get(),
+        |outlet_id| async move {
             if outlet_id.is_empty() {
                 Ok(None)
             } else {
@@ -204,15 +202,21 @@ pub fn QrisUploadPage() -> impl IntoView {
 
                         <div class="dashboard-card">
                             <h2>"Upload Gambar Baru"</h2>
-                            <ActionForm action=upload_action enctype="multipart/form-data".to_string()>
+                            // Form HTML biasa (bukan ActionForm): ActionForm Leptos 0.6
+                            // tidak bisa mengirim file multipart. Browser POST langsung
+                            // ke endpoint server function; leptos_axum lalu redirect
+                            // kembali ke halaman ini (Referer), dan gambar aktif di atas
+                            // ikut ter-refresh. Konsekuensi: pesan error upload tidak
+                            // ditampilkan di halaman.
+                            <form
+                                method="post"
+                                action=UploadQrisImage::url()
+                                enctype="multipart/form-data"
+                            >
                                 <input type="hidden" name="outlet_id" value=selected_outlet />
                                 <input type="file" name="file" accept="image/png,image/jpeg" required />
                                 <button type="submit">"Upload"</button>
-                            </ActionForm>
-                            {move || upload_action.value().get().map(|result| match result {
-                                Ok(()) => view! { <p>"Upload berhasil."</p> }.into_view(),
-                                Err(e) => view! { <p class="error-message">{format!("Gagal: {e}")}</p> }.into_view(),
-                            })}
+                            </form>
                         </div>
                     }.into_view()
                 }

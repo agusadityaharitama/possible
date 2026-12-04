@@ -179,7 +179,7 @@ async fn lock_tax_period(
         ));
     }
 
-    let locked = possible_db::repo::tax_reports::lock_tax_period(&state.pool, id)
+    let locked = possible_db::repo::tax_reports::lock_tax_period(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
 

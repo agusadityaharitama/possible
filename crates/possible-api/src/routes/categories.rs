@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use crate::middleware::TenantContext;
 use crate::state::AppState;
+use crate::tenant_guard::ensure_category;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -34,16 +35,7 @@ async fn list_categories(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
 ) -> Result<Json<Vec<CategoryDto>>, Json<ApiError>> {
-    let mut conn = state
-        .pool
-        .acquire()
-        .await
-        .map_err(|e| to_err("db_error", e.to_string()))?;
-    possible_db::set_tenant_context(&mut conn, ctx.company_id)
-        .await
-        .map_err(|e| to_err("db_error", e.to_string()))?;
-
-    let rows = possible_db::repo::categories::list_categories(&state.pool)
+    let rows = possible_db::repo::categories::list_categories(&state.pool, ctx.company_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
 
@@ -59,6 +51,7 @@ async fn create_category(
     if !ctx.can_manage_master_data() {
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh mengubah kategori"));
     }
+    ensure_category(&state.pool, ctx.company_id, req.parent_id).await?;
 
     let row = possible_db::repo::categories::insert_category(
         &state.pool,
@@ -84,7 +77,16 @@ async fn update_category(
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh mengubah kategori"));
     }
 
-    let row = possible_db::repo::categories::update_category(&state.pool, id, &req.name, req.parent_id, req.sort_order)
+    ensure_category(&state.pool, ctx.company_id, req.parent_id).await?;
+
+    let row = possible_db::repo::categories::update_category(
+        &state.pool,
+        ctx.company_id,
+        id,
+        &req.name,
+        req.parent_id,
+        req.sort_order,
+    )
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
         .ok_or_else(|| to_err("not_found", "Kategori tidak ditemukan"))?;
@@ -103,7 +105,7 @@ async fn delete_category(
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh menghapus kategori"));
     }
 
-    let deleted = possible_db::repo::categories::delete_category(&state.pool, id)
+    let deleted = possible_db::repo::categories::delete_category(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
 

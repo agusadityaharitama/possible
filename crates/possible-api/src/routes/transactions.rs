@@ -56,10 +56,10 @@ async fn create_transaction(
 /// Dipanggil frontend segera setelah checkout berhasil (lihat pages/cart.rs).
 async fn get_receipt(
     State(state): State<AppState>,
-    Extension(_ctx): Extension<TenantContext>,
+    Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
 ) -> Result<Json<ReceiptDto>, Json<ApiError>> {
-    let data = possible_db::repo::receipt::fetch_receipt_data(&state.pool, id)
+    let data = possible_db::repo::receipt::fetch_receipt_data(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
         .ok_or_else(|| to_err("not_found", "Transaksi tidak ditemukan"))?;
@@ -129,11 +129,12 @@ fn default_history_limit() -> i64 {
 /// dari offline queue — lihat flag `recently_synced`).
 async fn list_transaction_history(
     State(state): State<AppState>,
-    Extension(_ctx): Extension<TenantContext>,
+    Extension(ctx): Extension<TenantContext>,
     Query(params): Query<TransactionHistoryQuery>,
 ) -> Result<Json<Vec<TransactionHistoryItemDto>>, Json<ApiError>> {
     let rows = possible_db::repo::transactions::list_transactions_for_outlet(
         &state.pool,
+        ctx.company_id,
         params.outlet_id,
         params.limit,
         params.offset,
@@ -182,7 +183,7 @@ async fn void_transaction(
 
     let mut tx = state.pool.begin().await.map_err(|e| to_err("db_error", e.to_string()))?;
 
-    let (status, outlet_id) = possible_db::repo::transactions::lock_transaction_for_void(&mut tx, id)
+    let (status, outlet_id) = possible_db::repo::transactions::lock_transaction_for_void(&mut tx, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
         .ok_or_else(|| to_err("not_found", "Transaksi tidak ditemukan"))?;

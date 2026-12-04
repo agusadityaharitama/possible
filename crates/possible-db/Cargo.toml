@@ -8,6 +8,7 @@ possible-core = { path = "../possible-core" }
 possible-shared = { path = "../possible-shared" }
 sqlx.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 uuid.workspace = true
 chrono.workspace = true
 rust_decimal.workspace = true

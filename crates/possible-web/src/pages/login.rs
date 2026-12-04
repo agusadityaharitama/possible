@@ -10,7 +10,7 @@ use crate::auth_state::{save_session, StoredSession};
 #[component]
 pub fn LoginPage() -> impl IntoView {
     let (email, set_email) = create_signal(String::new());
-    let (password=[REDACTED_PASSWORD]
+    let (password, set_password) = create_signal(String::new());
     let (error_message, set_error_message) = create_signal(Option::<String>::None);
     let (is_loading, set_is_loading) = create_signal(false);
 
@@ -22,13 +22,13 @@ pub fn LoginPage() -> impl IntoView {
         set_is_loading.set(true);
 
         let email_val = email.get();
-        let password_val = password=[REDACTED_PASSWORD]
+        let password_val = password.get();
         let navigate = navigate.clone();
 
         spawn_local(async move {
             let req = LoginRequest {
                 email: email_val,
-                password=[REDACTED_PASSWORD]
+                password: password_val,
             };
 
             match post_public::<_, possible_shared::LoginResponse>("/api/v1/auth/login", &req).await {
@@ -68,13 +68,13 @@ pub fn LoginPage() -> impl IntoView {
                     />
                 </div>
                 <div class="field">
-                    <label for="password=[REDACTED_PASSWORD]
+                    <label for="password">"Password"</label>
                     <input
-                        id="password=[REDACTED_PASSWORD]
-                        type="password=[REDACTED_PASSWORD]
+                        id="password"
+                        type="password"
                         required
-                        prop:value=password=[REDACTED_PASSWORD]
-                        on:input=move |ev| set_password=[REDACTED_PASSWORD]
+                        prop:value=password
+                        on:input=move |ev| set_password.set(event_target_value(&ev))
                     />
                 </div>
 

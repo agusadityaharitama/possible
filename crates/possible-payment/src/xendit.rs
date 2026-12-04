@@ -77,13 +77,13 @@ struct XenditQrCodeResponse {
     status: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct XenditQrWebhookPayload {
     event: String,
     data: XenditQrWebhookData,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct XenditQrWebhookData {
     id: String,
     reference_id: String,
@@ -226,11 +226,13 @@ impl XenditGateway {
             _ => ChargeStatus::Pending,
         };
 
+        // Serialize SEBELUM payload.data.id di-move ke WebhookEvent di bawah.
+        let raw_payload = serde_json::to_value(&payload).unwrap_or_default();
         WebhookEvent {
             gateway_charge_id: payload.data.id,
             reference_id,
             status,
-            raw_payload: serde_json::to_value(&payload).unwrap_or_default(),
+            raw_payload,
         }
     }
 }

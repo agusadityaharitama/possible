@@ -8,7 +8,8 @@
 //! biasa — partner eksternal sync transaksi ATAS NAMA perusahaan, bukan atas
 //! nama satu kasir tertentu. Caller yang menentukan identitas mana yang dipakai.
 
-use possible_core::{validate_payment_total, CoreError};
+use possible_core::pricing::validate_payment_total;
+use possible_core::CoreError;
 use possible_shared::{CreateTransactionRequest, TransactionDto, TransactionStatus};
 use possible_tax::calculate_ppn_default;
 use rust_decimal::Decimal;
@@ -102,8 +103,28 @@ pub async fn process_single_transaction(
     let mut tax_total = Decimal::ZERO;
     let mut line_calcs: Vec<(Uuid, Option<Uuid>, String, Decimal, Decimal, Decimal, Decimal, Decimal, bool)> = Vec::new();
 
+    // Outlet dari request WAJIB milik company ini — kalau tidak, transaksi bisa
+    // mengurangi stock & menaikkan counter invoice outlet milik company lain.
+    let outlet_owned = possible_db::repo::tenant::outlet_belongs_to_company(&mut *tx, company_id, req.outlet_id)
+        .await
+        .map_err(|e| ProcessTransactionError::DbError(e.to_string()))?;
+    if !outlet_owned {
+        return Err(ProcessTransactionError::NotFound(format!("Outlet {} tidak ditemukan", req.outlet_id)));
+    }
+
+    // Produk dicek per item di find_product_for_sale (filter company_id);
+    // varian dicek di sini sekaligus karena find_product_for_sale tidak
+    // menyentuh product_variants.
+    let variant_ids: Vec<Uuid> = req.items.iter().filter_map(|i| i.variant_id).collect();
+    let variants_owned = possible_db::repo::tenant::products_belong_to_company(&mut tx, company_id, &[], &variant_ids)
+        .await
+        .map_err(|e| ProcessTransactionError::DbError(e.to_string()))?;
+    if !variants_owned {
+        return Err(ProcessTransactionError::NotFound("Satu atau lebih varian produk tidak ditemukan".into()));
+    }
+
     for item in &req.items {
-        let product = possible_db::repo::transactions::find_product_for_sale(&mut tx, item.product_id)
+        let product = possible_db::repo::transactions::find_product_for_sale(&mut tx, company_id, item.product_id)
             .await
             .map_err(|e| ProcessTransactionError::DbError(e.to_string()))?
             .ok_or_else(|| ProcessTransactionError::NotFound(format!("Produk {} tidak ditemukan", item.product_id)))?;
@@ -191,7 +212,7 @@ pub async fn process_single_transaction(
         if payment.payment_method == possible_shared::PaymentMethod::Qris {
             if let Some(charge_id_str) = &payment.reference_number {
                 if let Ok(charge_id) = charge_id_str.parse::<Uuid>() {
-                    if let Err(e) = possible_db::repo::payment_charges::link_charge_to_transaction(pool, charge_id, transaction_row.id).await {
+                    if let Err(e) = possible_db::repo::payment_charges::link_charge_to_transaction(pool, company_id, charge_id, transaction_row.id).await {
                         tracing::warn!("Gagal link payment_charge {charge_id} ke transaction {}: {e}", transaction_row.id);
                     }
                 }

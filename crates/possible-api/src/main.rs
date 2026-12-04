@@ -2,6 +2,7 @@ mod auth;
 mod middleware;
 mod routes;
 mod state;
+mod tenant_guard;
 mod transaction_service;
 
 use std::net::SocketAddr;
@@ -55,11 +56,22 @@ fn build_cors_layer() -> CorsLayer {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // Muat env lokal (dibuat `neon init` / `neon env pull`). Variabel yang sudah
+    // diset di environment TIDAK ditimpa, jadi deploy production tetap pakai
+    // env dari platform. File tidak ada = diabaikan.
+    let _ = dotenvy::from_filename(".env.local");
+    let _ = dotenvy::dotenv();
+
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
 
-    let database_url = std::env::var("DATABASE_URL")
+    // Utamakan koneksi DIRECT (non-pooler): set_tenant_context() memakai
+    // set_config(..., false) = level SESSION, yang bocor antar klien kalau
+    // lewat pooler mode transaksi (PgBouncer Neon). Kembali ke DATABASE_URL
+    // kalau versi unpooled tidak diset.
+    let database_url = std::env::var("DATABASE_URL_UNPOOLED")
+        .or_else(|_| std::env::var("DATABASE_URL"))
         .unwrap_or_else(|_| "postgres://localhost/possible_db".to_string());
 
     let pool = possible_db::create_pool(&database_url).await?;
