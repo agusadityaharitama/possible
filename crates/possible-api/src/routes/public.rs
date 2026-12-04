@@ -6,6 +6,7 @@
 //! route_layer di sekitar public::router() — TIDAK di sini, supaya file ini
 //! fokus ke definisi endpoint saja.
 
+use crate::error::AppError;
 use axum::extract::{Extension, Json, Path, Query, State};
 use axum::routing::{delete, get, post};
 use axum::Router;
@@ -29,8 +30,8 @@ pub fn router() -> Router<AppState> {
         .route("/webhooks/:id", delete(delete_webhook))
 }
 
-fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_err(code: &str, msg: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: msg.into(),
     })
@@ -51,9 +52,9 @@ async fn sync_transactions(
     State(state): State<AppState>,
     Extension(ctx): Extension<ApiKeyContext>,
     Json(req): Json<SyncTransactionsRequest>,
-) -> Result<Json<SyncTransactionsResponse>, Json<ApiError>> {
+) -> Result<Json<SyncTransactionsResponse>, AppError> {
     require_scope(&ctx, "transactions:write").map_err(|status| {
-        Json(ApiError {
+        AppError(ApiError {
             code: "forbidden".into(),
             message: format!("API key tidak punya scope transactions:write (status {status})"),
         })
@@ -137,9 +138,9 @@ async fn get_stock_sync(
     State(state): State<AppState>,
     Extension(ctx): Extension<ApiKeyContext>,
     Query(params): Query<StockSyncQuery>,
-) -> Result<Json<StockSyncResponse>, Json<ApiError>> {
+) -> Result<Json<StockSyncResponse>, AppError> {
     require_scope(&ctx, "stock:read").map_err(|status| {
-        Json(ApiError {
+        AppError(ApiError {
             code: "forbidden".into(),
             message: format!("API key tidak punya scope stock:read (status {status})"),
         })
@@ -190,8 +191,8 @@ async fn list_webhooks(State(_state): State<AppState>) -> Json<Vec<WebhookDto>> 
 async fn register_webhook(
     State(_state): State<AppState>,
     Json(_req): Json<WebhookRegistrationRequest>,
-) -> Result<Json<WebhookDto>, Json<ApiError>> {
-    Err(Json(ApiError {
+) -> Result<Json<WebhookDto>, AppError> {
+    Err(AppError(ApiError {
         code: "not_implemented".into(),
         message: "Registrasi webhook belum diimplementasi".into(),
     }))
@@ -201,8 +202,8 @@ async fn register_webhook(
 async fn delete_webhook(
     State(_state): State<AppState>,
     Path(_id): Path<Uuid>,
-) -> Result<Json<()>, Json<ApiError>> {
-    Err(Json(ApiError {
+) -> Result<Json<()>, AppError> {
+    Err(AppError(ApiError {
         code: "not_implemented".into(),
         message: "Hapus webhook belum diimplementasi".into(),
     }))

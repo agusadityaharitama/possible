@@ -16,12 +16,13 @@
 //! komponen UI baru untuk tampilkan QR + polling, cukup besar untuk task
 //! terpisah. Endpoint di sini menyediakan backend-nya saja.
 
+use crate::error::AppError;
 use axum::body::Bytes;
 use axum::extract::{Extension, Path, State};
 use axum::http::HeaderMap;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use possible_payment::{ChargeMethod, ChargeStatus, CreateChargeRequest, PaymentGateway};
+use possible_payment::{ChargeMethod, ChargeStatus, CreateChargeRequest};
 use possible_shared::{ApiError, ChargeDto, CreateChargeApiRequest};
 use uuid::Uuid;
 
@@ -43,8 +44,8 @@ pub fn webhook_router() -> Router<AppState> {
     Router::new().route("/xendit", post(xendit_webhook))
 }
 
-fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_err(code: &str, msg: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: msg.into(),
     })
@@ -67,7 +68,7 @@ async fn create_charge(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Json(req): Json<CreateChargeApiRequest>,
-) -> Result<Json<ChargeDto>, Json<ApiError>> {
+) -> Result<Json<ChargeDto>, AppError> {
     let method = match req.method.as_str() {
         "qris" => ChargeMethod::Qris,
         "virtual_account" => ChargeMethod::VirtualAccount,
@@ -125,7 +126,7 @@ async fn get_charge_status(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
-) -> Result<Json<ChargeDto>, Json<ApiError>> {
+) -> Result<Json<ChargeDto>, AppError> {
     let row = possible_db::repo::payment_charges::find_charge_by_id(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
@@ -140,7 +141,7 @@ async fn xendit_webhook(
     State(state): State<AppState>,
     headers: HeaderMap,
     body: Bytes,
-) -> Result<Json<()>, Json<ApiError>> {
+) -> Result<Json<()>, AppError> {
     let signature = headers
         .get("x-callback-token")
         .and_then(|v| v.to_str().ok())

@@ -1,3 +1,4 @@
+use crate::error::AppError;
 use axum::extract::{Extension, Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
@@ -11,8 +12,8 @@ pub fn router() -> Router<AppState> {
     Router::new().route("/", get(list_audit_logs))
 }
 
-fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_err(code: &str, msg: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: msg.into(),
     })
@@ -38,7 +39,7 @@ async fn list_audit_logs(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Query(params): Query<AuditLogQuery>,
-) -> Result<Json<Vec<AuditLogDto>>, Json<ApiError>> {
+) -> Result<Json<Vec<AuditLogDto>>, AppError> {
     if ctx.role != "owner" && ctx.role != "admin" {
         return Err(to_err("forbidden", "Hanya owner/admin yang boleh melihat audit log"));
     }

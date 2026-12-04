@@ -1,5 +1,6 @@
+use crate::error::AppError;
 use axum::extract::{Extension, Path, State};
-use axum::routing::{get, put};
+use axum::routing::get;
 use axum::{Json, Router};
 use possible_shared::{ApiError, CreateProductRequest, ProductDto, UpdateProductRequest};
 use uuid::Uuid;
@@ -15,8 +16,8 @@ pub fn router() -> Router<AppState> {
         .route("/barcode/:code", get(get_product_by_barcode))
 }
 
-fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_err(code: &str, msg: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: msg.into(),
     })
@@ -40,7 +41,7 @@ fn to_dto(row: possible_db::ProductRow) -> ProductDto {
 async fn list_products(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
-) -> Result<Json<Vec<ProductDto>>, Json<ApiError>> {
+) -> Result<Json<Vec<ProductDto>>, AppError> {
     let rows = possible_db::repo::products::list_products(&state.pool, ctx.company_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
@@ -53,7 +54,7 @@ async fn create_product(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Json(req): Json<CreateProductRequest>,
-) -> Result<Json<ProductDto>, Json<ApiError>> {
+) -> Result<Json<ProductDto>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh menambah produk"));
     }
@@ -83,7 +84,7 @@ async fn get_product(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
-) -> Result<Json<ProductDto>, Json<ApiError>> {
+) -> Result<Json<ProductDto>, AppError> {
     let row = possible_db::repo::products::find_by_id(&state.pool, ctx.company_id, id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
@@ -102,7 +103,7 @@ async fn update_product(
     Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateProductRequest>,
-) -> Result<Json<ProductDto>, Json<ApiError>> {
+) -> Result<Json<ProductDto>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh mengubah produk"));
     }
@@ -165,7 +166,7 @@ async fn delete_product(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
-) -> Result<Json<()>, Json<ApiError>> {
+) -> Result<Json<()>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh menghapus produk"));
     }
@@ -186,7 +187,7 @@ async fn get_product_by_barcode(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Path(code): Path<String>,
-) -> Result<Json<ProductDto>, Json<ApiError>> {
+) -> Result<Json<ProductDto>, AppError> {
     let row = possible_db::repo::products::find_by_barcode(&state.pool, ctx.company_id, &code)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?

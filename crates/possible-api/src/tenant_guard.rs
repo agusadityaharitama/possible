@@ -6,19 +6,19 @@
 //! ID milik company lain dibalas "not_found" (bukan "forbidden") supaya API
 //! tidak membocorkan bahwa UUID tersebut ada di tenant lain.
 
-use axum::Json;
+use crate::error::AppError;
 use possible_shared::ApiError;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_err(code: &str, msg: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: msg.into(),
     })
 }
 
-pub async fn ensure_outlet(pool: &PgPool, company_id: Uuid, outlet_id: Uuid) -> Result<(), Json<ApiError>> {
+pub async fn ensure_outlet(pool: &PgPool, company_id: Uuid, outlet_id: Uuid) -> Result<(), AppError> {
     let owned = possible_db::repo::tenant::outlet_belongs_to_company(pool, company_id, outlet_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
@@ -34,7 +34,7 @@ pub async fn ensure_category(
     pool: &PgPool,
     company_id: Uuid,
     category_id: Option<Uuid>,
-) -> Result<(), Json<ApiError>> {
+) -> Result<(), AppError> {
     let Some(category_id) = category_id else {
         return Ok(());
     };
@@ -53,7 +53,7 @@ pub async fn ensure_products(
     pool: &PgPool,
     company_id: Uuid,
     items: impl IntoIterator<Item = (Uuid, Option<Uuid>)>,
-) -> Result<(), Json<ApiError>> {
+) -> Result<(), AppError> {
     let (product_ids, variant_ids): (Vec<Uuid>, Vec<Option<Uuid>>) = items.into_iter().unzip();
     let variant_ids: Vec<Uuid> = variant_ids.into_iter().flatten().collect();
 

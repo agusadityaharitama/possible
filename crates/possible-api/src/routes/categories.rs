@@ -1,5 +1,6 @@
+use crate::error::AppError;
 use axum::extract::{Extension, Path, State};
-use axum::routing::{delete, get, post, put};
+use axum::routing::{get, put};
 use axum::{Json, Router};
 use possible_shared::{ApiError, CategoryDto, CreateCategoryRequest, UpdateCategoryRequest};
 use uuid::Uuid;
@@ -14,8 +15,8 @@ pub fn router() -> Router<AppState> {
         .route("/:id", put(update_category).delete(delete_category))
 }
 
-fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_err(code: &str, msg: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: msg.into(),
     })
@@ -34,7 +35,7 @@ fn to_dto(row: possible_db::repo::categories::CategoryRow) -> CategoryDto {
 async fn list_categories(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
-) -> Result<Json<Vec<CategoryDto>>, Json<ApiError>> {
+) -> Result<Json<Vec<CategoryDto>>, AppError> {
     let rows = possible_db::repo::categories::list_categories(&state.pool, ctx.company_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
@@ -47,7 +48,7 @@ async fn create_category(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Json(req): Json<CreateCategoryRequest>,
-) -> Result<Json<CategoryDto>, Json<ApiError>> {
+) -> Result<Json<CategoryDto>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh mengubah kategori"));
     }
@@ -72,7 +73,7 @@ async fn update_category(
     Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateCategoryRequest>,
-) -> Result<Json<CategoryDto>, Json<ApiError>> {
+) -> Result<Json<CategoryDto>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh mengubah kategori"));
     }
@@ -100,7 +101,7 @@ async fn delete_category(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
-) -> Result<Json<()>, Json<ApiError>> {
+) -> Result<Json<()>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh menghapus kategori"));
     }

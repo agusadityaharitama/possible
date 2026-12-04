@@ -1,3 +1,4 @@
+use crate::error::AppError;
 use axum::extract::{Extension, Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -17,8 +18,8 @@ pub fn router() -> Router<AppState> {
         .route("/:id/lock", post(lock_tax_period))
 }
 
-fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_err(code: &str, msg: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: msg.into(),
     })
@@ -50,7 +51,7 @@ async fn list_tax_periods(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Query(params): Query<ListTaxPeriodsQuery>,
-) -> Result<Json<Vec<TaxPeriodDto>>, Json<ApiError>> {
+) -> Result<Json<Vec<TaxPeriodDto>>, AppError> {
     let rows = possible_db::repo::tax_reports::list_tax_periods(&state.pool, ctx.company_id, &params.period_type)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
@@ -77,7 +78,7 @@ async fn generate_tax_report(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Json(req): Json<GenerateTaxReportRequest>,
-) -> Result<Json<TaxPeriodDto>, Json<ApiError>> {
+) -> Result<Json<TaxPeriodDto>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err(
             "forbidden",
@@ -171,7 +172,7 @@ async fn lock_tax_period(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Path(id): Path<Uuid>,
-) -> Result<Json<()>, Json<ApiError>> {
+) -> Result<Json<()>, AppError> {
     if ctx.role != "owner" && ctx.role != "admin" {
         return Err(to_err(
             "forbidden",

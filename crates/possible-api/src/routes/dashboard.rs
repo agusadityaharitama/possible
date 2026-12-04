@@ -1,3 +1,4 @@
+use crate::error::AppError;
 use axum::extract::{Extension, State};
 use axum::routing::get;
 use axum::{Json, Router};
@@ -11,8 +12,8 @@ pub fn router() -> Router<AppState> {
     Router::new().route("/summary", get(get_summary))
 }
 
-fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_err(code: &str, msg: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: msg.into(),
     })
@@ -28,7 +29,7 @@ fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
 async fn get_summary(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
-) -> Result<Json<DashboardSummaryDto>, Json<ApiError>> {
+) -> Result<Json<DashboardSummaryDto>, AppError> {
     let now = chrono::Utc::now();
     let today_start = now.date_naive().and_hms_opt(0, 0, 0).unwrap().and_utc();
     let today_end = today_start + chrono::Duration::days(1);

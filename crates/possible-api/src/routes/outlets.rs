@@ -6,6 +6,7 @@
 //! UUID sebagai nama file (bukan nama asli) untuk hindari path traversal dan
 //! konflik nama file dari upload berbeda.
 
+use crate::error::AppError;
 use axum::body::Bytes;
 use axum::extract::{Extension, Multipart, Path, State};
 use axum::http::{header, HeaderMap};
@@ -26,8 +27,8 @@ pub fn router() -> Router<AppState> {
         .route("/:outlet_id/qris-image", get(serve_qris_image))
 }
 
-fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
-    Json(ApiError {
+fn to_err(code: &str, msg: impl Into<String>) -> AppError {
+    AppError(ApiError {
         code: code.to_string(),
         message: msg.into(),
     })
@@ -43,7 +44,7 @@ fn upload_root() -> String {
 async fn list_outlets(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
-) -> Result<Json<Vec<OutletDto>>, Json<ApiError>> {
+) -> Result<Json<Vec<OutletDto>>, AppError> {
     let rows = possible_db::repo::outlets::list_outlets(&state.pool, ctx.company_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
@@ -60,7 +61,7 @@ async fn upload_qris_asset(
     Extension(ctx): Extension<TenantContext>,
     Path(outlet_id): Path<Uuid>,
     mut multipart: Multipart,
-) -> Result<Json<OutletQrisAssetDto>, Json<ApiError>> {
+) -> Result<Json<OutletQrisAssetDto>, AppError> {
     if !ctx.can_manage_master_data() {
         return Err(to_err(
             "forbidden",
@@ -149,7 +150,7 @@ async fn get_qris_asset_metadata(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Path(outlet_id): Path<Uuid>,
-) -> Result<Json<OutletQrisAssetDto>, Json<ApiError>> {
+) -> Result<Json<OutletQrisAssetDto>, AppError> {
     let row = possible_db::repo::qris_assets::find_active_qris_asset(&state.pool, ctx.company_id, outlet_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
@@ -172,7 +173,7 @@ async fn serve_qris_image(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Path(outlet_id): Path<Uuid>,
-) -> Result<impl IntoResponse, Json<ApiError>> {
+) -> Result<impl IntoResponse, AppError> {
     let row = possible_db::repo::qris_assets::find_active_qris_asset(&state.pool, ctx.company_id, outlet_id)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?
