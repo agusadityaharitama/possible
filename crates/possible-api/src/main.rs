@@ -2,15 +2,56 @@ mod auth;
 mod middleware;
 mod routes;
 mod state;
+mod transaction_service;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use axum::http::{HeaderValue, Method};
 use possible_payment::xendit::XenditGateway;
-use tower_http::cors::CorsLayer;
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 use state::AppState;
+
+/// Bangun CorsLayer dari whitelist origin di env var `CORS_ALLOWED_ORIGINS`
+/// (comma-separated, misal "https://kasir.possible.id,https://admin.possible.id").
+///
+/// FALLBACK ke permissive() HANYA kalau env var tidak diset SAMA SEKALI DAN
+/// environment bukan 'production' — supaya dev lokal tetap mudah tanpa setup,
+/// tapi production WAJIB eksplisit set origin (menolak start kalau lupa, lebih
+/// aman daripada diam-diam permissive di production).
+fn build_cors_layer() -> CorsLayer {
+    let is_production = std::env::var("ENVIRONMENT").map(|v| v == "production").unwrap_or(false);
+    let origins_raw = std::env::var("CORS_ALLOWED_ORIGINS").unwrap_or_default();
+
+    let origins: Vec<HeaderValue> = origins_raw
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .filter_map(|s| HeaderValue::from_str(s).ok())
+        .collect();
+
+    if origins.is_empty() {
+        if is_production {
+            panic!(
+                "CORS_ALLOWED_ORIGINS wajib diset di production — tidak boleh permissive. \
+                 Contoh: CORS_ALLOWED_ORIGINS=https://kasir.possible.id,https://admin.possible.id"
+            );
+        }
+        tracing::warn!("CORS_ALLOWED_ORIGINS tidak diset — fallback ke permissive (HANYA untuk dev lokal)");
+        return CorsLayer::permissive();
+    }
+
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::list(origins))
+        .allow_methods([Method::GET, Method::POST, Method::PUT, Method::DELETE])
+        .allow_headers([
+            axum::http::header::AUTHORIZATION,
+            axum::http::header::CONTENT_TYPE,
+            axum::http::HeaderName::from_static("x-api-key"),
+        ])
+}
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -27,12 +68,18 @@ async fn main() -> anyhow::Result<()> {
         std::env::var("XENDIT_API_KEY").unwrap_or_else(|_| "dev-xendit-key-change-me".to_string());
     let xendit_webhook_token = std::env::var("XENDIT_WEBHOOK_TOKEN")
         .unwrap_or_else(|_| "dev-webhook-token-change-me".to_string());
-    let payment_gateway = Arc::new(XenditGateway::new(xendit_api_key, xendit_webhook_token));
+    // Bank default Virtual Account — HARUS salah satu bank yang sudah diaktifkan
+    // untuk akun Xendit production (lihat catatan default_va_bank_code di
+    // possible-payment/src/xendit.rs). Default BCA jika env var tidak diset.
+    let xendit_va_bank_code = std::env::var("XENDIT_VA_BANK_CODE").unwrap_or_else(|_| "BCA".to_string());
+    let payment_gateway = Arc::new(
+        XenditGateway::new(xendit_api_key, xendit_webhook_token).with_va_bank_code(xendit_va_bank_code),
+    );
 
     let state = AppState::new(pool, payment_gateway);
 
     let app = routes::router(state)
-        .layer(CorsLayer::permissive()) // TODO: ganti dengan whitelist origin di production
+        .layer(build_cors_layer())
         .layer(TraceLayer::new_for_http());
 
     let addr: SocketAddr = std::env::var("BIND_ADDR")

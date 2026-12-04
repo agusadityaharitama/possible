@@ -296,6 +296,8 @@ pub fn CartPage() -> impl IntoView {
         <div class="cart-page">
             <h1>"POSsible — Kasir"</h1>
             <a href="/history">"Lihat Riwayat Transaksi"</a>
+            " | "
+            <a href="/shift">"Shift Kasir"</a>
 
             <form on:submit=on_scan_barcode class="barcode-form">
                 <input

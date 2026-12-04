@@ -101,6 +101,9 @@ async fn get_product(
 
 /// PUT /api/v1/products/:id — HANYA owner/admin/supervisor. SKU tidak bisa diubah
 /// lewat endpoint ini (SKU adalah identitas produk; ganti SKU = buat produk baru).
+/// Jika `sell_price` berubah, catat audit log "price_change" dengan old/new
+/// value — mutasi harga adalah titik yang paling sering jadi sumber dispute
+/// atau kecurangan (misal kasir diam-diam menurunkan harga produk sendiri).
 async fn update_product(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
@@ -110,6 +113,12 @@ async fn update_product(
     if !ctx.can_manage_master_data() {
         return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh mengubah produk"));
     }
+
+    // Ambil harga SEBELUM update, untuk dibandingkan dengan harga baru.
+    let before = possible_db::repo::products::find_by_id(&state.pool, id)
+        .await
+        .map_err(|e| to_err("db_error", e.to_string()))?
+        .ok_or_else(|| to_err("not_found", "Produk tidak ditemukan"))?;
 
     let row = possible_db::repo::products::update_product(
         &state.pool,
@@ -126,6 +135,30 @@ async fn update_product(
     .await
     .map_err(|e| to_err("db_error", e.to_string()))?
     .ok_or_else(|| to_err("not_found", "Produk tidak ditemukan"))?;
+
+    if before.sell_price != row.sell_price {
+        let old_value = serde_json::json!({ "sell_price": before.sell_price });
+        let new_value = serde_json::json!({ "sell_price": row.sell_price });
+
+        // Audit log dicatat SETELAH update berhasil (bukan dalam transaction
+        // yang sama) — kegagalan mencatat log tidak boleh membuat perubahan
+        // harga yang sah jadi gagal total, hanya di-log sebagai warning untuk
+        // ditinjau manual kalau terjadi.
+        if let Err(e) = possible_db::repo::audit_logs::record_audit_log(
+            &state.pool,
+            ctx.company_id,
+            Some(ctx.user_id),
+            "price_change",
+            "product",
+            Some(id),
+            Some(old_value),
+            Some(new_value),
+        )
+        .await
+        {
+            tracing::warn!("Gagal mencatat audit log price_change untuk produk {id}: {e}");
+        }
+    }
 
     Ok(Json(to_dto(row)))
 }

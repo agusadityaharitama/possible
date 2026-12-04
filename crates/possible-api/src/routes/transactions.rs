@@ -1,23 +1,23 @@
 use axum::extract::{Extension, Path, Query, State};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use possible_core::{validate_payment_total, CoreError};
 use possible_shared::{
     ApiError, CreateTransactionRequest, ReceiptDto, ReceiptLineDto, ReceiptPaymentDto,
-    TransactionChannel, TransactionDto, TransactionHistoryItemDto, TransactionStatus,
+    TransactionChannel, TransactionDto, TransactionHistoryItemDto, TransactionStatus, VoidTransactionRequest,
 };
-use possible_tax::calculate_ppn_default;
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::middleware::TenantContext;
 use crate::state::AppState;
+use crate::transaction_service::{process_single_transaction, ProcessTransactionError};
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_transaction_history).post(create_transaction))
         .route("/:id/receipt", get(get_receipt))
+        .route("/:id/void", post(void_transaction))
 }
 
 fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
@@ -27,255 +27,29 @@ fn to_err(code: &str, msg: impl Into<String>) -> Json<ApiError> {
     })
 }
 
+fn process_err_to_api_err(e: ProcessTransactionError) -> Json<ApiError> {
+    to_err(e.code(), e.to_string())
+}
+
 /// POST /api/v1/transactions
 /// Endpoint utama kasir untuk submit transaksi (langsung saat online, atau batch
 /// sync saat kembali online setelah offline). Idempotent lewat `client_generated_id`.
 ///
-/// Alur lengkap, semua dalam SATU DB transaction (atomic — semua berhasil atau
-/// semua di-rollback):
-/// 1. Cek idempotency — jika client_generated_id sudah ada, balas data yang ada
-/// 2. Untuk tiap item: lock stock row (FOR UPDATE), validasi cukup jika track_stock
-/// 3. Hitung pajak per item di SERVER dari possible-tax (tidak percaya client)
-/// 4. Insert transaction (induk), lalu transaction_items, transaction_payments
-/// 5. Update stock_levels + insert stock_movements untuk tiap item yang track_stock
-/// validasi total payments == grand_total (lihat CoreError::PaymentMismatch).
+/// Logic inti (idempotency, validasi stock, kalkulasi pajak, insert atomic)
+/// diekstrak ke `transaction_service::process_single_transaction` — dipakai
+/// ULANG juga oleh Public API sync_transactions (routes/public.rs), supaya
+/// kedua jalur (internal JWT & partner API key) punya perilaku identik,
+/// tidak ada logic bisnis yang berduplikasi dan berisiko out-of-sync.
 async fn create_transaction(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
     Json(req): Json<CreateTransactionRequest>,
 ) -> Result<Json<TransactionDto>, Json<ApiError>> {
-    // 1. Idempotency check di luar transaction baru (read-only, cepat)
-    if let Some(existing) = possible_db::repo::transactions::find_by_client_generated_id(
-        &state.pool,
-        ctx.company_id,
-        req.client_generated_id,
-    )
-    .await
-    .map_err(|e| to_err("db_error", e.to_string()))?
-    {
-        return Ok(Json(TransactionDto {
-            id: existing.id,
-            invoice_number: existing.invoice_number,
-            status: parse_transaction_status(&existing.status),
-            subtotal: existing.subtotal,
-            discount_total: existing.discount_total,
-            tax_total: existing.tax_total,
-            grand_total: existing.grand_total,
-            created_at_client: existing.created_at_client,
-        }));
-    }
-
-    if req.items.is_empty() {
-        return Err(to_err("validation_error", "Transaksi harus punya minimal 1 item"));
-    }
-
-    if req.payments.is_empty() {
-        return Err(to_err(
-            "validation_error",
-            "Transaksi harus punya minimal 1 metode pembayaran",
-        ));
-    }
-
-    let total_paid: Decimal = req.payments.iter().map(|p| p.amount).sum();
-
-    let mut tx = state
-        .pool
-        .begin()
+    let dto = process_single_transaction(&state.pool, ctx.company_id, ctx.user_id, &req)
         .await
-        .map_err(|e| to_err("db_error", e.to_string()))?;
+        .map_err(process_err_to_api_err)?;
 
-    // Set RLS context di koneksi ini juga, walau INSERT biasanya tidak kena RLS
-    // SELECT policy — tetap konsisten dengan pola di seluruh codebase.
-    possible_db::set_tenant_context(&mut tx, ctx.company_id)
-        .await
-        .map_err(|e| to_err("db_error", e.to_string()))?;
-
-    let mut subtotal_total = Decimal::ZERO;
-    let mut discount_total = Decimal::ZERO;
-    let mut tax_total = Decimal::ZERO;
-    let mut line_calcs: Vec<(uuid::Uuid, Option<uuid::Uuid>, String, Decimal, Decimal, Decimal, Decimal, Decimal, bool)> =
-        Vec::new();
-
-    // 2 & 3. Validasi stock + hitung pajak, per item — SEBELUM insert apa pun,
-    // supaya kalau ada 1 item gagal, belum ada efek samping yang perlu di-rollback manual
-    // (meski tx.rollback otomatis menangani ini, lebih cepat gagal lebih awal).
-    for item in &req.items {
-        let product = possible_db::repo::transactions::find_product_for_sale(&mut tx, item.product_id)
-            .await
-            .map_err(|e| to_err("db_error", e.to_string()))?
-            .ok_or_else(|| to_err("not_found", format!("Produk {} tidak ditemukan", item.product_id)))?;
-
-        if product.track_stock {
-            let stock = possible_db::repo::stock::lock_stock_level(
-                &mut tx,
-                req.outlet_id,
-                item.product_id,
-                item.variant_id,
-            )
-            .await
-            .map_err(|e| to_err("db_error", e.to_string()))?;
-
-            let available = stock.map(|s| s.quantity).unwrap_or(Decimal::ZERO);
-            if available < item.quantity {
-                let err = CoreError::InsufficientStock {
-                    available,
-                    requested: item.quantity,
-                };
-                return Err(to_err("insufficient_stock", err.to_string()));
-            }
-        }
-
-        let line_subtotal = (item.unit_price * item.quantity) - item.discount_amount;
-        let ppn = calculate_ppn_default(line_subtotal, product.tax_inclusive);
-        let line_total = if product.tax_inclusive {
-            line_subtotal // pajak sudah termasuk di harga
-        } else {
-            ppn.total_with_ppn
-        };
-
-        subtotal_total += line_subtotal;
-        discount_total += item.discount_amount;
-        tax_total += ppn.ppn_amount;
-
-        line_calcs.push((
-            item.product_id,
-            item.variant_id,
-            product.name,
-            item.quantity,
-            item.unit_price,
-            item.discount_amount,
-            ppn.ppn_amount,
-            line_total,
-            product.track_stock,
-        ));
-    }
-
-    let grand_total = subtotal_total + tax_total;
-
-    // Validasi total pembayaran SEBELUM insert apa pun — kalau tidak cocok,
-    // transaction akan di-drop di sini dan Postgres otomatis rollback semua
-    // lock & perubahan yang sudah terjadi (termasuk row lock stock di atas).
-    validate_payment_total(total_paid, grand_total)
-        .map_err(|e| to_err("payment_mismatch", e.to_string()))?;
-
-    // Generate invoice_number human-readable dengan sequence atomic per outlet.
-    let sequence =
-        possible_db::repo::invoice::next_invoice_sequence(&mut tx, req.outlet_id, req.created_at_client)
-            .await
-            .map_err(|e| to_err("db_error", e.to_string()))?;
-    let invoice_number =
-        possible_db::repo::invoice::format_invoice_number(req.outlet_id, req.created_at_client, sequence);
-
-    // 4. Insert transaction induk
-    let channel_str = match req.channel {
-        possible_shared::TransactionChannel::Offline => "offline",
-        possible_shared::TransactionChannel::Online => "online",
-    };
-
-    let transaction_row = possible_db::repo::transactions::insert_transaction_tx(
-        &mut tx,
-        req.client_generated_id,
-        ctx.company_id,
-        req.outlet_id,
-        ctx.user_id,
-        channel_str,
-        &invoice_number,
-        subtotal_total,
-        discount_total,
-        tax_total,
-        grand_total,
-        req.created_at_client,
-    )
-    .await
-    .map_err(|e| to_err("db_error", e.to_string()))?;
-
-    // Insert transaction_items + update stock untuk tiap item
-    for (product_id, variant_id, name_snapshot, quantity, unit_price, item_discount, item_tax, line_total, track_stock) in
-        line_calcs
-    {
-        possible_db::repo::transaction_items::insert_transaction_item(
-            &mut tx,
-            transaction_row.id,
-            product_id,
-            variant_id,
-            &name_snapshot,
-            quantity,
-            unit_price,
-            item_discount,
-            item_tax,
-            line_total,
-        )
-        .await
-        .map_err(|e| to_err("db_error", e.to_string()))?;
-
-        if track_stock {
-            possible_db::repo::stock::record_sale_out(
-                &mut tx,
-                ctx.company_id,
-                req.outlet_id,
-                product_id,
-                variant_id,
-                quantity,
-                transaction_row.id,
-                ctx.user_id,
-            )
-            .await
-            .map_err(|e| to_err("db_error", e.to_string()))?;
-        }
-    }
-
-    // Insert payments
-    for payment in &req.payments {
-        let method_str = payment_method_to_str(payment.payment_method);
-        possible_db::repo::transaction_items::insert_transaction_payment(
-            &mut tx,
-            transaction_row.id,
-            method_str,
-            payment.amount,
-            payment.reference_number.as_deref(),
-        )
-        .await
-        .map_err(|e| to_err("db_error", e.to_string()))?;
-    }
-
-    tx.commit()
-        .await
-        .map_err(|e| to_err("db_error", e.to_string()))?;
-
-    // Jika ada payment QRIS dengan reference_number (= gateway_charge_id dari
-    // payment_charges, lihat routes/payments.rs), tautkan charge itu ke
-    // transaksi yang baru dibuat. Dilakukan SETELAH commit (bukan di dalam
-    // transaction yang sama) karena ini bukan data krusial untuk konsistensi
-    // transaksi inti — kegagalan link tidak boleh membatalkan transaksi yang
-    // sudah sah, cukup di-log untuk ditinjau manual jika terjadi.
-    for payment in &req.payments {
-        if payment.payment_method == possible_shared::PaymentMethod::Qris {
-            if let Some(charge_id_str) = &payment.reference_number {
-                if let Ok(charge_id) = charge_id_str.parse::<uuid::Uuid>() {
-                    if let Err(e) = possible_db::repo::payment_charges::link_charge_to_transaction(
-                        &state.pool,
-                        charge_id,
-                        transaction_row.id,
-                    )
-                    .await
-                    {
-                        tracing::warn!("Gagal link payment_charge {charge_id} ke transaction {}: {e}", transaction_row.id);
-                    }
-                }
-            }
-        }
-    }
-
-    Ok(Json(TransactionDto {
-        id: transaction_row.id,
-        invoice_number: transaction_row.invoice_number,
-        status: TransactionStatus::Completed,
-        subtotal: transaction_row.subtotal,
-        discount_total: transaction_row.discount_total,
-        tax_total: transaction_row.tax_total,
-        grand_total: transaction_row.grand_total,
-        created_at_client: transaction_row.created_at_client,
-    }))
+    Ok(Json(dto))
 }
 
 /// GET /api/v1/transactions/:id/receipt — data lengkap untuk cetak struk.
@@ -382,6 +156,80 @@ async fn list_transaction_history(
     }).collect()))
 }
 
+/// POST /api/v1/transactions/:id/void — HANYA owner/admin/supervisor.
+/// Void adalah mutasi PALING sensitif di sistem ini: membatalkan pendapatan
+/// yang sudah tercatat DAN mengembalikan stock yang sudah berkurang. Alasan
+/// WAJIB diisi (bukan opsional) karena ini sering jadi titik investigasi
+/// kecurangan — "siapa yang void transaksi ini dan kenapa" harus selalu
+/// terjawab dari audit_logs, tidak boleh ada void tanpa alasan tercatat.
+///
+/// Semua dalam SATU DB transaction: lock status (cegah double-void), validasi
+/// status masih 'completed', kembalikan stock per item (movement_type
+/// 'return_in'), update status jadi 'void', catat audit log.
+async fn void_transaction(
+    State(state): State<AppState>,
+    Extension(ctx): Extension<TenantContext>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<VoidTransactionRequest>,
+) -> Result<Json<()>, Json<ApiError>> {
+    if !ctx.can_manage_master_data() {
+        return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh void transaksi"));
+    }
+
+    if req.reason.trim().is_empty() {
+        return Err(to_err("validation_error", "Alasan void wajib diisi"));
+    }
+
+    let mut tx = state.pool.begin().await.map_err(|e| to_err("db_error", e.to_string()))?;
+
+    let (status, outlet_id) = possible_db::repo::transactions::lock_transaction_for_void(&mut tx, id)
+        .await
+        .map_err(|e| to_err("db_error", e.to_string()))?
+        .ok_or_else(|| to_err("not_found", "Transaksi tidak ditemukan"))?;
+
+    if status != "completed" {
+        return Err(to_err(
+            "invalid_state",
+            format!("Transaksi dalam status '{status}', hanya transaksi 'completed' yang bisa di-void"),
+        ));
+    }
+
+    let items = possible_db::repo::transactions::list_items_for_void(&mut tx, id)
+        .await
+        .map_err(|e| to_err("db_error", e.to_string()))?;
+
+    for item in &items {
+        possible_db::repo::stock::record_return_in(
+            &mut tx, ctx.company_id, outlet_id, item.product_id, item.variant_id, item.quantity, id, ctx.user_id,
+        )
+        .await
+        .map_err(|e| to_err("db_error", e.to_string()))?;
+    }
+
+    possible_db::repo::transactions::mark_transaction_voided(&mut tx, id, ctx.user_id, &req.reason)
+        .await
+        .map_err(|e| to_err("db_error", e.to_string()))?;
+
+    // Audit log WAJIB berhasil (sama seperti stock_adjustment) — void adalah
+    // mutasi paling sensitif, tidak boleh ada void yang "diam-diam" tanpa jejak.
+    possible_db::repo::audit_logs::record_audit_log_tx(
+        &mut tx,
+        ctx.company_id,
+        Some(ctx.user_id),
+        "void_transaction",
+        "transaction",
+        Some(id),
+        Some(serde_json::json!({ "status": "completed" })),
+        Some(serde_json::json!({ "status": "void", "reason": req.reason })),
+    )
+    .await
+    .map_err(|e| to_err("db_error", e.to_string()))?;
+
+    tx.commit().await.map_err(|e| to_err("db_error", e.to_string()))?;
+
+    Ok(Json(()))
+}
+
 fn payment_method_label(method: &str) -> String {
     match method {
         "cash" => "Tunai",
@@ -396,21 +244,6 @@ fn payment_method_label(method: &str) -> String {
         other => other,
     }
     .to_string()
-}
-
-fn payment_method_to_str(method: possible_shared::PaymentMethod) -> &'static str {
-    use possible_shared::PaymentMethod;
-    match method {
-        PaymentMethod::Cash => "cash",
-        PaymentMethod::Qris => "qris",
-        PaymentMethod::Debit => "debit",
-        PaymentMethod::Credit => "credit",
-        PaymentMethod::EwalletGopay => "ewallet_gopay",
-        PaymentMethod::EwalletOvo => "ewallet_ovo",
-        PaymentMethod::EwalletDana => "ewallet_dana",
-        PaymentMethod::EwalletShopeepay => "ewallet_shopeepay",
-        PaymentMethod::Transfer => "transfer",
-    }
 }
 
 fn parse_transaction_status(status: &str) -> TransactionStatus {

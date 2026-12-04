@@ -109,9 +109,6 @@ pub async fn list_transfers() -> Result<Vec<StockTransferListItemDto>, ServerFnE
         .map_err(|e| ServerFnError::new(format!("Gagal parse respons: {e}")))
 }
 
-/// TODO: belum dipanggil dari StockTransferPage — detail item per transfer
-/// (produk apa, berapa banyak) belum ditampilkan di tabel, baru status umum.
-/// Backend endpoint-nya sudah siap; perlu tambah modal/expand row di UI.
 #[server]
 pub async fn get_transfer_items(transfer_id: String) -> Result<Vec<StockTransferItemDto>, ServerFnError> {
     let url = format!("{}/api/v1/stock/transfers/{transfer_id}/items", api_base_url());
@@ -210,6 +207,11 @@ pub fn StockTransferPage() -> impl IntoView {
     // hydration/WASM supaya event handler ini benar-benar jalan di browser).
     let (selected_from_outlet, set_selected_from_outlet) = create_signal(String::new());
 
+    // Transfer yang sedang di-expand untuk lihat detail item — None berarti
+    // tidak ada baris yang di-expand. Simpan sebagai String (id) bukan Option<Uuid>
+    // supaya mudah dibandingkan di view! tanpa parsing berulang.
+    let (expanded_transfer_id, set_expanded_transfer_id) = create_signal(String::new());
+
     // Reload daftar produk setiap kali selected_from_outlet berubah.
     let products = create_resource(
         move || selected_from_outlet.get(),
@@ -225,6 +227,22 @@ pub fn StockTransferPage() -> impl IntoView {
     let transfers = create_resource(
         move || (create_action.version().get(), transition_action.version().get()),
         |_| list_transfers(),
+    );
+
+    // Satu resource tunggal yang bergantung pada expanded_transfer_id — sama
+    // seperti pola `products` di atas, bukan satu resource per baris tabel.
+    // Saat expanded_transfer_id kosong (belum ada baris di-expand / baru
+    // ditutup), balas list kosong tanpa memanggil API sama sekali.
+    //
+    // AMAN karena HANYA SATU baris yang bisa di-expand bersamaan (expanded_transfer_id
+    // adalah String tunggal, bukan Set/Vec) — kalau nanti diubah untuk mendukung
+    // multi-expand, resource ini WAJIB diubah jadi per-baris (keyed by transfer id),
+    // kalau tidak semua baris yang terbuka akan menampilkan data yang sama.
+    let transfer_items = create_resource(
+        move || expanded_transfer_id.get(),
+        |transfer_id| async move {
+            if transfer_id.is_empty() { Ok(vec![]) } else { get_transfer_items(transfer_id).await }
+        },
     );
 
     view! {
@@ -315,6 +333,8 @@ pub fn StockTransferPage() -> impl IntoView {
                                     <tbody>
                                         {transfer_list.into_iter().map(|t| {
                                             let transfer_id = t.id.to_string();
+                                            let transfer_id_toggle = transfer_id.clone();
+                                            let transfer_id_check = transfer_id.clone();
                                             let status = t.status.clone();
                                             view! {
                                                 <tr>
@@ -323,6 +343,20 @@ pub fn StockTransferPage() -> impl IntoView {
                                                     <td>{t.status}</td>
                                                     <td>{t.created_at.format("%d/%m/%Y %H:%M").to_string()}</td>
                                                     <td>
+                                                        <button
+                                                            type="button"
+                                                            on:click=move |_| {
+                                                                let current = expanded_transfer_id.get();
+                                                                if current == transfer_id_toggle {
+                                                                    // Klik lagi baris yang sudah terbuka -> tutup.
+                                                                    set_expanded_transfer_id.set(String::new());
+                                                                } else {
+                                                                    set_expanded_transfer_id.set(transfer_id_toggle.clone());
+                                                                }
+                                                            }
+                                                        >
+                                                            "Lihat Item"
+                                                        </button>
                                                         {match status.as_str() {
                                                             "pending" => view! {
                                                                 <>
@@ -349,6 +383,29 @@ pub fn StockTransferPage() -> impl IntoView {
                                                         }}
                                                     </td>
                                                 </tr>
+                                                <Show when=move || expanded_transfer_id.get() == transfer_id_check>
+                                                    <tr>
+                                                        <td colspan="5">
+                                                            <Suspense fallback=move || view! { <p>"Memuat item..."</p> }>
+                                                                {move || transfer_items.get().map(|result| match result {
+                                                                    Ok(items) if items.is_empty() => view! {
+                                                                        <p>"Tidak ada item (atau masih memuat)."</p>
+                                                                    }.into_view(),
+                                                                    Ok(items) => view! {
+                                                                        <ul>
+                                                                            {items.into_iter().map(|i| view! {
+                                                                                <li>{format!("{} — {} unit", i.product_name, i.quantity)}</li>
+                                                                            }).collect_view()}
+                                                                        </ul>
+                                                                    }.into_view(),
+                                                                    Err(e) => view! {
+                                                                        <p class="error-message">{format!("Gagal memuat item: {e}")}</p>
+                                                                    }.into_view(),
+                                                                })}
+                                                            </Suspense>
+                                                        </td>
+                                                    </tr>
+                                                </Show>
                                             }
                                         }).collect_view()}
                                     </tbody>

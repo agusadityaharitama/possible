@@ -1,0 +1,10 @@
+{
+  "producer_thread_id": "c6b88a4a-0aa0-402a-b20b-1f319198249d",
+  "documentId": "fe024fa8-74b8-48ae-ab54-e039bceb039c",
+  "spaceId": "personal-64940e31c556486534e17ae45f2ea3206c520611e690ad10825835848b49b447",
+  "documentType": "ARTIFACT",
+  "syncedName": "0011_corporate_tax_report.sql",
+  "lastSyncedHash": "a041db608c6b311b3d46ed78f83f2a3cea0fbfbc73b605abccd9de376127a0a6",
+  "lastSyncedAt": "2026-12-02T03:03:25.544096+00:00",
+  "projectionLastOutcome": "success"
+}

@@ -1,0 +1,10 @@
+{
+  "producer_thread_id": "c6b88a4a-0aa0-402a-b20b-1f319198249d",
+  "documentId": "7d640b39-d99d-492d-8ec9-f9c08473ebc3",
+  "spaceId": "personal-64940e31c556486534e17ae45f2ea3206c520611e690ad10825835848b49b447",
+  "documentType": "ARTIFACT",
+  "syncedName": "Cargo.toml",
+  "lastSyncedHash": "8d3c762c573da25578c05ba4607c04ab3262c364a408f14579d6b874a869f7f1",
+  "lastSyncedAt": "2026-12-02T06:10:44.743709+00:00",
+  "projectionLastOutcome": "success"
+}

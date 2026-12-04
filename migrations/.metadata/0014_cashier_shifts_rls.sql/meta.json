@@ -1,0 +1,10 @@
+{
+  "producer_thread_id": "c6b88a4a-0aa0-402a-b20b-1f319198249d",
+  "documentId": "7bbfa8e3-bf1d-4a5b-83f0-3c37e1e8ec00",
+  "spaceId": "personal-64940e31c556486534e17ae45f2ea3206c520611e690ad10825835848b49b447",
+  "documentType": "ARTIFACT",
+  "syncedName": "0014_cashier_shifts_rls.sql",
+  "lastSyncedHash": "cc57d10dd777fbaa3d9e9d9059db3bd39f02039834fce5f9962de3fda132eb53",
+  "lastSyncedAt": "2026-12-04T06:50:31.408912+00:00",
+  "projectionLastOutcome": "success"
+}

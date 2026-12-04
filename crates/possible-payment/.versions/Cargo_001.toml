@@ -1,0 +1,19 @@
+[package]
+name = "possible-payment"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+possible-shared = { path = "../possible-shared" }
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+rust_decimal.workspace = true
+thiserror.workspace = true
+async-trait = "0.1"
+reqwest = { version = "0.12", features = ["json"] }
+hmac = "0.12"
+sha2 = "0.10"
+hex = "0.4"
+base64 = "0.22"

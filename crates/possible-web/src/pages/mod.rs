@@ -1,4 +1,5 @@
 pub mod cart;
+pub mod cashier_shift;
 pub mod login;
 pub mod onboarding;
 pub mod qris_modal;

@@ -336,6 +336,81 @@ pub struct TransactionHistoryItemDto {
     pub recently_synced: bool,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VoidTransactionRequest {
+    pub reason: String,
+}
+
+// --- Shift Kasir (Cash Drawer) ---
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CashierShiftDto {
+    pub id: Uuid,
+    pub outlet_id: Uuid,
+    pub cashier_id: Uuid,
+    pub opening_cash: Decimal,
+    pub closing_cash: Option<Decimal>,
+    pub expected_cash: Option<Decimal>,
+    pub cash_difference: Option<Decimal>,
+    pub opened_at: DateTime<Utc>,
+    pub closed_at: Option<DateTime<Utc>>,
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DashboardSummaryDto {
+    pub today_revenue: Decimal,
+    pub today_transaction_count: i64,
+    pub low_stock_count: i64,
+    pub ppn_collected_this_month: Decimal,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OpenShiftRequest {
+    pub outlet_id: Uuid,
+    pub opening_cash: Decimal,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CloseShiftRequest {
+    pub closing_cash: Decimal,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ExpectedCashPreviewDto {
+    pub opening_cash: Decimal,
+    pub cash_sales_so_far: Decimal,
+    pub expected_cash: Decimal,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CashierShiftReportItemDto {
+    pub id: Uuid,
+    pub outlet_id: Uuid,
+    pub cashier_name: String,
+    pub opening_cash: Decimal,
+    pub closing_cash: Option<Decimal>,
+    pub expected_cash: Option<Decimal>,
+    pub cash_difference: Option<Decimal>,
+    pub opened_at: DateTime<Utc>,
+    pub closed_at: Option<DateTime<Utc>>,
+    pub status: String,
+}
+
+// --- Audit Log (dipakai bersama possible-api dan possible-admin) ---
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AuditLogDto {
+    pub id: Uuid,
+    pub user_id: Option<Uuid>,
+    pub action: String,
+    pub entity_type: String,
+    pub entity_id: Option<Uuid>,
+    pub old_value: Option<serde_json::Value>,
+    pub new_value: Option<serde_json::Value>,
+    pub created_at: DateTime<Utc>,
+}
+
 // --- Struk (Fase 2/3 — fitur #8) ---
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

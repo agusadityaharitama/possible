@@ -2,9 +2,12 @@ use leptos::*;
 use leptos_meta::*;
 use leptos_router::*;
 
+use crate::pages::audit_logs::AuditLogPage;
 use crate::pages::dashboard::DashboardPage;
 use crate::pages::login::AdminLoginPage;
 use crate::pages::qris_upload::QrisUploadPage;
+use crate::pages::shift_report::ShiftReportPage;
+use crate::pages::stock_levels::StockLevelsPage;
 use crate::pages::stock_transfer::StockTransferPage;
 
 #[component]
@@ -22,6 +25,9 @@ pub fn App() -> impl IntoView {
                     <Route path="/" view=DashboardPage />
                     <Route path="/qris-upload" view=QrisUploadPage />
                     <Route path="/stock-transfer" view=StockTransferPage />
+                    <Route path="/stock-levels" view=StockLevelsPage />
+                    <Route path="/audit-logs" view=AuditLogPage />
+                    <Route path="/shift-report" view=ShiftReportPage />
                 </Routes>
             </main>
         </Router>

@@ -1,0 +1,10 @@
+{
+  "producer_thread_id": "c6b88a4a-0aa0-402a-b20b-1f319198249d",
+  "documentId": "3a8da9a8-91e7-4e30-9eeb-7bfe8ee39fbb",
+  "spaceId": "personal-64940e31c556486534e17ae45f2ea3206c520611e690ad10825835848b49b447",
+  "documentType": "ARTIFACT",
+  "syncedName": "state.rs",
+  "lastSyncedHash": "95ba736f16e972548ba8afc536072db6283981a1a4ef3e19f7e1db97a15733ab",
+  "lastSyncedAt": "2026-12-03T02:23:12.682315+00:00",
+  "projectionLastOutcome": "success"
+}

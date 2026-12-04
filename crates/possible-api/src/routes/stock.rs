@@ -103,6 +103,23 @@ async fn create_adjustment(
     .await
     .map_err(|e| to_err("db_error", e.to_string()))?;
 
+    // Audit log DI DALAM transaction yang sama dengan adjustment — atomic:
+    // kalau salah satu gagal, keduanya rollback. Adjustment manual adalah
+    // titik yang paling rawan dipakai menutupi kehilangan/pencurian, jadi
+    // WAJIB tercatat siapa yang melakukan, bukan opsional seperti price_change.
+    possible_db::repo::audit_logs::record_audit_log_tx(
+        &mut tx,
+        ctx.company_id,
+        Some(ctx.user_id),
+        "stock_adjustment",
+        "stock_level",
+        Some(req.product_id),
+        None, // tidak ada "old_value" tunggal — adjustment adalah delta, bukan replace
+        Some(serde_json::json!({ "outlet_id": req.outlet_id, "quantity_delta": req.quantity_delta, "note": req.note })),
+    )
+    .await
+    .map_err(|e| to_err("db_error", e.to_string()))?;
+
     tx.commit()
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;

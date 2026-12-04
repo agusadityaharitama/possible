@@ -1,0 +1,8 @@
+{
+  "producer_thread_id": "c6b88a4a-0aa0-402a-b20b-1f319198249d",
+  "projectionFirstFailedAt": "2026-12-02T01:51:48.858144+00:00",
+  "projectionAttempts": 1,
+  "projectionLastOutcome": "upload",
+  "projectionNextAttemptAt": "2026-12-02T01:57:23.352597+00:00",
+  "projectionFaultEmitted": true
+}

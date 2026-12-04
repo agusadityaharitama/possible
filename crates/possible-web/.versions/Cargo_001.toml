@@ -1,0 +1,18 @@
+[package]
+name = "possible-web"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+possible-shared = { path = "../possible-shared" }
+leptos = { workspace = true, features = ["csr"] }
+leptos_meta.workspace = true
+leptos_router.workspace = true
+wasm-bindgen.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+rust_decimal.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]

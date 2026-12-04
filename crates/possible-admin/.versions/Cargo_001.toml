@@ -1,0 +1,24 @@
+[package]
+name = "possible-admin"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+possible-shared = { path = "../possible-shared" }
+leptos = { workspace = true, features = ["ssr"] }
+leptos_axum.workspace = true
+leptos_meta.workspace = true
+leptos_router.workspace = true
+axum.workspace = true
+tokio.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+serde.workspace = true
+uuid.workspace = true
+
+[[bin]]
+name = "possible-admin"
+path = "src/main.rs"
+
+[lib]
+crate-type = ["cdylib", "rlib"]

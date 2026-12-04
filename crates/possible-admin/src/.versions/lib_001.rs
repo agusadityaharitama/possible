@@ -1,0 +1,20 @@
+//! Entry point library — dikompilasi untuk DUA target oleh cargo-leptos:
+//! - target native dengan feature `ssr` (dipakai oleh src/main.rs sebagai binary server)
+//! - target wasm32 dengan feature `hydrate` (fungsi `hydrate()` di bawah jadi
+//!   entry point WASM yang di-load browser, menghidupkan interaktivitas
+//!   client-side di atas HTML yang sudah di-render server)
+
+pub mod app;
+pub mod pages;
+
+#[cfg(feature = "ssr")]
+pub mod session;
+
+use app::App;
+
+#[cfg(feature = "hydrate")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn hydrate() {
+    console_error_panic_hook::set_once();
+    leptos::mount_to_body(App);
+}

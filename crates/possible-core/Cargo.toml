@@ -1,0 +1,12 @@
+[package]
+name = "possible-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+possible-shared = { path = "../possible-shared" }
+serde.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+rust_decimal.workspace = true
+thiserror.workspace = true

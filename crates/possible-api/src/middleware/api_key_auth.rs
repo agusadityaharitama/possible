@@ -31,15 +31,12 @@ fn hash_api_key(raw_key: &str) -> String {
 }
 
 /// Middleware yang dipasang di semua route `/api/public/v1/*`.
-/// TODO Fase 4:
-/// 1. Ambil header X-API-Key, 401 jika tidak ada
-/// 2. Hash key, lookup di tabel api_keys WHERE key_hash = ? AND is_active = true
-///    AND (expires_at IS NULL OR expires_at > now())
-/// 3. 401 jika tidak ketemu/expired
-/// 4. Insert ApiKeyContext ke request extensions
-/// 5. Update last_used_at (bisa async/fire-and-forget, tidak perlu blocking request)
+///
+/// Alur: ambil X-API-Key header -> hash -> lookup di tabel api_keys (aktif
+/// DAN belum expired) -> insert ApiKeyContext ke request extensions ->
+/// update last_used_at secara fire-and-forget (tidak blocking response).
 pub async fn api_key_auth(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     headers: HeaderMap,
     mut req: Request,
     next: Next,
@@ -49,15 +46,31 @@ pub async fn api_key_auth(
         .and_then(|v| v.to_str().ok())
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
-    let _key_hash = hash_api_key(api_key);
+    let key_hash = hash_api_key(api_key);
 
-    // TODO: lookup nyata ke DB. Placeholder sementara agar skeleton compile.
-    let placeholder_context = ApiKeyContext {
-        company_id: Uuid::nil(),
-        api_key_id: Uuid::nil(),
-        scopes: vec![],
+    let key_row = possible_db::repo::api_keys::find_active_api_key_by_hash(&state.pool, &key_hash)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
+        .ok_or(StatusCode::UNAUTHORIZED)?;
+
+    let context = ApiKeyContext {
+        company_id: key_row.company_id,
+        api_key_id: key_row.id,
+        scopes: key_row.scopes,
     };
-    req.extensions_mut().insert(placeholder_context);
+
+    // Fire-and-forget: update last_used_at tidak boleh memperlambat response
+    // request Public API — kegagalan update ini juga tidak boleh menggagalkan
+    // request (hanya informasi "kapan terakhir dipakai" untuk audit admin).
+    let pool = state.pool.clone();
+    let api_key_id = context.api_key_id;
+    tokio::spawn(async move {
+        if let Err(e) = possible_db::repo::api_keys::touch_last_used(&pool, api_key_id).await {
+            tracing::warn!("Gagal update last_used_at untuk api_key {api_key_id}: {e}");
+        }
+    });
+
+    req.extensions_mut().insert(context);
 
     Ok(next.run(req).await)
 }
@@ -65,7 +78,8 @@ pub async fn api_key_auth(
 /// Helper untuk dipanggil di awal setiap handler Public API —
 /// mengembalikan 403 jika ApiKeyContext tidak punya scope yang dibutuhkan.
 /// TODO: ganti jadi extractor custom (impl FromRequestParts) agar lebih ergonomis
-/// daripada manual check di tiap handler.
+/// daripada manual check di tiap handler — belum kritis karena jumlah handler
+/// Public API masih sedikit, tapi akan lebih rapi kalau bertambah banyak.
 pub fn require_scope(ctx: &ApiKeyContext, scope: &str) -> Result<(), StatusCode> {
     if ctx.has_scope(scope) {
         Ok(())

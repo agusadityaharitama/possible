@@ -1,0 +1,10 @@
+{
+  "producer_thread_id": "c6b88a4a-0aa0-402a-b20b-1f319198249d",
+  "documentId": "0dc10d3e-b263-4d69-8de5-1ee00c3cf362",
+  "spaceId": "personal-64940e31c556486534e17ae45f2ea3206c520611e690ad10825835848b49b447",
+  "documentType": "ARTIFACT",
+  "syncedName": "0002_products_categories.sql",
+  "lastSyncedHash": "762af93370dc4f7defffdd1a52fc8f37067c56ba449978e58bb1eb0af0472ec7",
+  "lastSyncedAt": "2026-12-02T01:52:37.985216+00:00",
+  "projectionLastOutcome": "success"
+}

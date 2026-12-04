@@ -1,0 +1,12 @@
+[package]
+name = "possible-sync"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+possible-shared = { path = "../possible-shared" }
+possible-core = { path = "../possible-core" }
+serde.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+thiserror.workspace = true

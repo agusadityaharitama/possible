@@ -167,3 +167,70 @@ pub async fn list_transactions_for_outlet(
     .fetch_all(pool)
     .await
 }
+
+#[derive(Debug, Clone)]
+pub struct TransactionItemForVoid {
+    pub product_id: Uuid,
+    pub variant_id: Option<Uuid>,
+    pub quantity: Decimal,
+}
+
+/// Ambil status transaksi + outlet_id dengan row lock (`FOR UPDATE`) — dipanggil
+/// SEBELUM void, untuk mencegah dua request void bersamaan pada transaksi yang
+/// sama memproses dua kali (misal admin double-klik tombol void).
+pub async fn lock_transaction_for_void(
+    conn: &mut PgConnection,
+    transaction_id: Uuid,
+) -> Result<Option<(String, Uuid)>, sqlx::Error> {
+    let row = sqlx::query(r#"SELECT status, outlet_id FROM transactions WHERE id = $1 FOR UPDATE"#)
+        .bind(transaction_id)
+        .fetch_optional(&mut *conn)
+        .await?;
+
+    Ok(row.map(|r| (r.get("status"), r.get("outlet_id"))))
+}
+
+pub async fn list_items_for_void(
+    conn: &mut PgConnection,
+    transaction_id: Uuid,
+) -> Result<Vec<TransactionItemForVoid>, sqlx::Error> {
+    let rows = sqlx::query(
+        r#"SELECT product_id, variant_id, quantity FROM transaction_items WHERE transaction_id = $1"#,
+    )
+    .bind(transaction_id)
+    .fetch_all(&mut *conn)
+    .await?;
+
+    Ok(rows
+        .into_iter()
+        .map(|r| TransactionItemForVoid {
+            product_id: r.get("product_id"),
+            variant_id: r.get("variant_id"),
+            quantity: r.get("quantity"),
+        })
+        .collect())
+}
+
+/// Tandai transaksi sebagai void — HANYA dipanggil setelah lock + validasi
+/// status masih 'completed' (tidak bisa void transaksi yang sudah void/refunded).
+pub async fn mark_transaction_voided(
+    conn: &mut PgConnection,
+    transaction_id: Uuid,
+    voided_by: Uuid,
+    void_reason: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        r#"
+        UPDATE transactions
+        SET status = 'void', voided_by = $1, voided_at = now(), void_reason = $2
+        WHERE id = $3
+        "#,
+    )
+    .bind(voided_by)
+    .bind(void_reason)
+    .bind(transaction_id)
+    .execute(&mut *conn)
+    .await?;
+
+    Ok(())
+}
