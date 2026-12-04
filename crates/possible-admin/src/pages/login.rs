@@ -72,24 +72,35 @@ pub fn AdminLoginPage() -> impl IntoView {
     });
 
     view! {
-        <div class="dashboard-page" style="max-width: 400px; margin: 60px auto;">
-            <h1>"Login Admin POSsible"</h1>
-            <ActionForm action=login_action>
-                <div class="dashboard-card">
-                    <label for="email">"Email"</label>
-                    <input id="email" type="email" name="email" required />
+        <div class="auth-page">
+            <div class="auth-card">
+                <div class="sidebar-brand auth-brand">
+                    <span class="brand-mark">"P"</span>
+                    <span class="brand-name">"POSsible"</span>
+                    <span class="brand-tag">"Admin"</span>
                 </div>
-                <div class="dashboard-card">
-                    <label for="password">"Password"</label>
-                    <input id="password" type="password" name="password" required />
-                </div>
-                <button type="submit">"Masuk"</button>
-            </ActionForm>
+                <h1>"Masuk ke dashboard"</h1>
+                <p class="page-subtitle">"Khusus owner, admin dan supervisor."</p>
+                <ActionForm action=login_action class="auth-form">
+                    <div class="field">
+                        <label for="email">"Email"</label>
+                        <input id="email" type="email" name="email" autocomplete="username" required />
+                    </div>
+                    <div class="field">
+                        <label for="password">"Password"</label>
+                        <input id="password" type="password" name="password" autocomplete="current-password" required />
+                    </div>
+                    <button type="submit" class="btn-block" disabled=move || login_action.pending().get()>
+                        {move || if login_action.pending().get() { "Memproses..." } else { "Masuk" }}
+                    </button>
+                </ActionForm>
 
-            {move || login_action.value().get().map(|result| match result {
-                Ok(()) => view! { <p>"Berhasil, mengalihkan..."</p> }.into_view(),
-                Err(e) => view! { <p class="error-message">{format!("{e}")}</p> }.into_view(),
-            })}
+                {move || login_action.value().get().map(|result| match result {
+                    Ok(()) => view! { <p class="success-message">"Berhasil, mengalihkan..."</p> }.into_view(),
+                    Err(ServerFnError::ServerError(msg)) => view! { <p class="error-message">{msg}</p> }.into_view(),
+                    Err(e) => view! { <p class="error-message">{e.to_string()}</p> }.into_view(),
+                })}
+            </div>
         </div>
     }
 }

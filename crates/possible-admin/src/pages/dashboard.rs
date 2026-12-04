@@ -1,5 +1,4 @@
 use leptos::*;
-use leptos_router::A;
 use possible_shared::DashboardSummaryDto;
 
 #[cfg(feature = "ssr")]
@@ -42,59 +41,48 @@ pub fn DashboardPage() -> impl IntoView {
     let summary = create_resource(|| (), |_| get_dashboard_summary());
 
     view! {
-        <div class="dashboard-layout">
-            <aside class="dashboard-sidebar">
-                <h2>"POSsible"</h2>
-                <nav>
-                    <p>"Dashboard"</p>
-                    <p>"Produk & Kategori"</p>
-                    <p><A href="/stock-levels">"Stock Saat Ini"</A></p>
-                    <p><A href="/stock-transfer">"Transfer Stock"</A></p>
-                    <p>"Laporan Pajak"</p>
-                    <p><A href="/qris-upload">"Upload QRIS Statis"</A></p>
-                    <p><A href="/shift-report">"Laporan Shift Kasir"</A></p>
-                    <p><A href="/audit-logs">"Audit Log"</A></p>
-                </nav>
-            </aside>
-
-            <div class="dashboard-page">
-                <h1>"Dashboard"</h1>
-
-                <Suspense fallback=move || view! {
-                    <div class="dashboard-grid">
-                        <div class="dashboard-card"><h2>"Omzet Hari Ini"</h2><p class="metric-value">"Memuat..."</p></div>
-                        <div class="dashboard-card"><h2>"Transaksi Hari Ini"</h2><p class="metric-value">"Memuat..."</p></div>
-                        <div class="dashboard-card"><h2>"Stock Menipis"</h2><p class="metric-value">"Memuat..."</p></div>
-                        <div class="dashboard-card"><h2>"PPN Terkumpul (Bulan Ini)"</h2><p class="metric-value">"Memuat..."</p></div>
-                    </div>
-                }>
-                    {move || summary.get().map(|result| match result {
-                        Ok(s) => view! {
-                            <div class="dashboard-grid">
-                                <div class="dashboard-card">
-                                    <h2>"Omzet Hari Ini"</h2>
-                                    <p class="metric-value">{format!("Rp {}", s.today_revenue)}</p>
-                                </div>
-                                <div class="dashboard-card">
-                                    <h2>"Transaksi Hari Ini"</h2>
-                                    <p class="metric-value">{s.today_transaction_count.to_string()}</p>
-                                </div>
-                                <div class="dashboard-card">
-                                    <h2>"Stock Menipis"</h2>
-                                    <p class="metric-value">{s.low_stock_count.to_string()}</p>
-                                </div>
-                                <div class="dashboard-card">
-                                    <h2>"PPN Terkumpul (Bulan Ini)"</h2>
-                                    <p class="metric-value">{format!("Rp {}", s.ppn_collected_this_month)}</p>
-                                </div>
-                            </div>
-                        }.into_view(),
-                        Err(e) => view! {
-                            <p class="error-message">{format!("Gagal memuat ringkasan dashboard: {e}")}</p>
-                        }.into_view(),
-                    })}
-                </Suspense>
+        <div class="dashboard-page">
+            <div class="page-header">
+                <div>
+                    <h1>"Dashboard"</h1>
+                    <p class="page-subtitle">"Ringkasan penjualan hari ini dan pajak bulan berjalan."</p>
+                </div>
             </div>
+
+            <Suspense fallback=move || view! {
+                <div class="dashboard-grid">
+                    <div class="dashboard-card"><h2>"Omzet Hari Ini"</h2><p class="metric-value">"Memuat..."</p></div>
+                    <div class="dashboard-card"><h2>"Transaksi Hari Ini"</h2><p class="metric-value">"Memuat..."</p></div>
+                    <div class="dashboard-card"><h2>"Stock Menipis"</h2><p class="metric-value">"Memuat..."</p></div>
+                    <div class="dashboard-card"><h2>"PPN Terkumpul (Bulan Ini)"</h2><p class="metric-value">"Memuat..."</p></div>
+                </div>
+            }>
+                {move || summary.get().map(|result| match result {
+                    Ok(s) => view! {
+                        <div class="dashboard-grid">
+                            <div class="dashboard-card">
+                                <h2>"Omzet Hari Ini"</h2>
+                                <p class="metric-value">{format!("Rp {}", s.today_revenue)}</p>
+                            </div>
+                            <div class="dashboard-card">
+                                <h2>"Transaksi Hari Ini"</h2>
+                                <p class="metric-value">{s.today_transaction_count.to_string()}</p>
+                            </div>
+                            <div class="dashboard-card">
+                                <h2>"Stock Menipis"</h2>
+                                <p class="metric-value">{s.low_stock_count.to_string()}</p>
+                            </div>
+                            <div class="dashboard-card">
+                                <h2>"PPN Terkumpul (Bulan Ini)"</h2>
+                                <p class="metric-value">{format!("Rp {}", s.ppn_collected_this_month)}</p>
+                            </div>
+                        </div>
+                    }.into_view(),
+                    Err(e) => view! {
+                        <p class="error-message">{format!("Gagal memuat ringkasan dashboard: {e}")}</p>
+                    }.into_view(),
+                })}
+            </Suspense>
         </div>
     }
 }

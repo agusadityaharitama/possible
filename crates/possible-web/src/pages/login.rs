@@ -55,37 +55,44 @@ pub fn LoginPage() -> impl IntoView {
 
     view! {
         <div class="login-page">
-            <h1>"Login POSsible"</h1>
-            <form on:submit=on_submit>
-                <div class="field">
-                    <label for="email">"Email"</label>
-                    <input
-                        id="email"
-                        type="email"
-                        required
-                        prop:value=email
-                        on:input=move |ev| set_email.set(event_target_value(&ev))
-                    />
+            <div class="login-card">
+                <div class="app-brand login-brand">
+                    <span class="brand-mark">"P"</span>
+                    <span class="brand-name">"POSsible"</span>
+                    <span class="brand-tag">"Kasir"</span>
                 </div>
-                <div class="field">
-                    <label for="password">"Password"</label>
-                    <input
-                        id="password"
-                        type="password"
-                        required
-                        prop:value=password
-                        on:input=move |ev| set_password.set(event_target_value(&ev))
-                    />
-                </div>
+                <h1>"Masuk untuk mulai berjualan"</h1>
+                <form on:submit=on_submit>
+                    <div class="field">
+                        <label for="email">"Email"</label>
+                        <input
+                            id="email"
+                            type="email"
+                            required
+                            prop:value=email
+                            on:input=move |ev| set_email.set(event_target_value(&ev))
+                        />
+                    </div>
+                    <div class="field">
+                        <label for="password">"Password"</label>
+                        <input
+                            id="password"
+                            type="password"
+                            required
+                            prop:value=password
+                            on:input=move |ev| set_password.set(event_target_value(&ev))
+                        />
+                    </div>
 
-                {move || error_message.get().map(|msg| view! {
-                    <p class="error-message">{msg}</p>
-                })}
+                    {move || error_message.get().map(|msg| view! {
+                        <p class="error-message">{msg}</p>
+                    })}
 
-                <button type="submit" disabled=is_loading>
-                    {move || if is_loading.get() { "Memproses..." } else { "Masuk" }}
-                </button>
-            </form>
+                    <button type="submit" disabled=is_loading>
+                        {move || if is_loading.get() { "Memproses..." } else { "Masuk" }}
+                    </button>
+                </form>
+            </div>
         </div>
     }
 }

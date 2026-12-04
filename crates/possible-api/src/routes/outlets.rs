@@ -8,12 +8,13 @@
 
 use crate::error::AppError;
 use axum::body::Bytes;
-use axum::extract::{Extension, Multipart, Path, State};
+use axum::extract::{Extension, Multipart, Path, Query, State};
 use axum::http::{header, HeaderMap};
 use axum::response::IntoResponse;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
-use possible_shared::{ApiError, OutletDto, OutletQrisAssetDto};
+use possible_shared::{ApiError, CreateOutletRequest, OutletDto, OutletQrisAssetDto, UpdateOutletRequest};
+use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::middleware::TenantContext;
@@ -22,7 +23,8 @@ use crate::tenant_guard::ensure_outlet;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/", get(list_outlets))
+        .route("/", get(list_outlets).post(create_outlet))
+        .route("/:outlet_id", put(update_outlet))
         .route("/:outlet_id/qris-asset", post(upload_qris_asset).get(get_qris_asset_metadata))
         .route("/:outlet_id/qris-image", get(serve_qris_image))
 }
@@ -38,20 +40,158 @@ fn upload_root() -> String {
     std::env::var("QRIS_UPLOAD_DIR").unwrap_or_else(|_| "./uploads/qris".to_string())
 }
 
-/// GET /api/v1/outlets — list semua outlet aktif milik company (dari token).
+#[derive(Debug, Deserialize)]
+struct ListOutletsQuery {
+    #[serde(default)]
+    include_inactive: bool,
+}
+
+fn to_dto(r: possible_db::repo::outlets::OutletRow) -> OutletDto {
+    OutletDto {
+        id: r.id,
+        name: r.name,
+        address: r.address,
+        phone: r.phone,
+        is_active: r.is_active,
+    }
+}
+
+/// String kosong / spasi saja dianggap "tidak diisi" (NULL di DB).
+fn blank_to_none(v: Option<String>) -> Option<String> {
+    v.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+fn validated_name(name: &str) -> Result<String, AppError> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(to_err("validation_error", "Nama outlet wajib diisi"));
+    }
+    if name.chars().count() > 100 {
+        return Err(to_err("validation_error", "Nama outlet maksimal 100 karakter"));
+    }
+    Ok(name.to_string())
+}
+
+/// GET /api/v1/outlets — list outlet aktif milik company (dari token).
 /// Semua role boleh baca — dipakai untuk dropdown pilihan outlet di berbagai
 /// tempat (upload QRIS, laporan, dll).
+///
+/// `?include_inactive=true` (halaman master data outlet) ikut menampilkan
+/// outlet nonaktif — HANYA untuk owner/admin/supervisor; role lain tetap
+/// hanya melihat outlet aktif.
 async fn list_outlets(
     State(state): State<AppState>,
     Extension(ctx): Extension<TenantContext>,
+    Query(q): Query<ListOutletsQuery>,
 ) -> Result<Json<Vec<OutletDto>>, AppError> {
-    let rows = possible_db::repo::outlets::list_outlets(&state.pool, ctx.company_id)
+    let include_inactive = q.include_inactive && ctx.can_manage_master_data();
+    let rows = possible_db::repo::outlets::list_outlets_filtered(&state.pool, ctx.company_id, include_inactive)
         .await
         .map_err(|e| to_err("db_error", e.to_string()))?;
 
-    Ok(Json(
-        rows.into_iter().map(|r| OutletDto { id: r.id, name: r.name, address: r.address }).collect(),
-    ))
+    Ok(Json(rows.into_iter().map(to_dto).collect()))
+}
+
+/// POST /api/v1/outlets — tambah outlet baru, HANYA owner/admin/supervisor.
+async fn create_outlet(
+    State(state): State<AppState>,
+    Extension(ctx): Extension<TenantContext>,
+    Json(req): Json<CreateOutletRequest>,
+) -> Result<Json<OutletDto>, AppError> {
+    if !ctx.can_manage_master_data() {
+        return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh menambah outlet"));
+    }
+    let name = validated_name(&req.name)?;
+    let address = blank_to_none(req.address);
+    let phone = blank_to_none(req.phone);
+
+    let row = possible_db::repo::outlets::insert_outlet(
+        &state.pool,
+        ctx.company_id,
+        &name,
+        address.as_deref(),
+        phone.as_deref(),
+    )
+    .await
+    .map_err(|e| to_err("db_error", e.to_string()))?;
+
+    let new_value = serde_json::json!({ "name": row.name, "address": row.address, "phone": row.phone });
+    if let Err(e) = possible_db::repo::audit_logs::record_audit_log(
+        &state.pool,
+        ctx.company_id,
+        Some(ctx.user_id),
+        "outlet_create",
+        "outlet",
+        Some(row.id),
+        None,
+        Some(new_value),
+    )
+    .await
+    {
+        tracing::warn!("Gagal mencatat audit log outlet_create untuk outlet {}: {e}", row.id);
+    }
+
+    Ok(Json(to_dto(row)))
+}
+
+/// PUT /api/v1/outlets/:outlet_id — ubah nama/alamat/telepon dan status aktif,
+/// HANYA owner/admin/supervisor. Menonaktifkan outlet = soft delete; outlet
+/// tidak pernah dihapus permanen karena dirujuk transaksi, stock dan user.
+async fn update_outlet(
+    State(state): State<AppState>,
+    Extension(ctx): Extension<TenantContext>,
+    Path(outlet_id): Path<Uuid>,
+    Json(req): Json<UpdateOutletRequest>,
+) -> Result<Json<OutletDto>, AppError> {
+    if !ctx.can_manage_master_data() {
+        return Err(to_err("forbidden", "Hanya owner/admin/supervisor yang boleh mengubah outlet"));
+    }
+    let name = validated_name(&req.name)?;
+    let address = blank_to_none(req.address);
+    let phone = blank_to_none(req.phone);
+
+    let before = possible_db::repo::outlets::find_outlet_by_id(&state.pool, ctx.company_id, outlet_id)
+        .await
+        .map_err(|e| to_err("db_error", e.to_string()))?
+        .ok_or_else(|| to_err("not_found", "Outlet tidak ditemukan"))?;
+
+    let row = possible_db::repo::outlets::update_outlet(
+        &state.pool,
+        ctx.company_id,
+        outlet_id,
+        &name,
+        address.as_deref(),
+        phone.as_deref(),
+        req.is_active,
+    )
+    .await
+    .map_err(|e| to_err("db_error", e.to_string()))?
+    .ok_or_else(|| to_err("not_found", "Outlet tidak ditemukan"))?;
+
+    let old_value = serde_json::json!({
+        "name": before.name, "address": before.address, "phone": before.phone, "is_active": before.is_active,
+    });
+    let new_value = serde_json::json!({
+        "name": row.name, "address": row.address, "phone": row.phone, "is_active": row.is_active,
+    });
+    if old_value != new_value {
+        if let Err(e) = possible_db::repo::audit_logs::record_audit_log(
+            &state.pool,
+            ctx.company_id,
+            Some(ctx.user_id),
+            "outlet_update",
+            "outlet",
+            Some(outlet_id),
+            Some(old_value),
+            Some(new_value),
+        )
+        .await
+        {
+            tracing::warn!("Gagal mencatat audit log outlet_update untuk outlet {outlet_id}: {e}");
+        }
+    }
+
+    Ok(Json(to_dto(row)))
 }
 
 /// POST /api/v1/outlets/:outlet_id/qris-asset — HANYA owner/admin/supervisor.

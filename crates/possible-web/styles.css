@@ -8,13 +8,20 @@
 :root {
   --color-primary: #2563eb;
   --color-primary-dark: #1d4ed8;
+  --color-primary-soft: #eff6ff;
   --color-danger: #dc2626;
-  --color-bg: #f8fafc;
+  --color-danger-soft: #fef2f2;
+  --color-success: #16a34a;
+  --color-bg: #f1f5f9;
   --color-surface: #ffffff;
   --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
   --color-text: #0f172a;
   --color-text-muted: #64748b;
-  --radius: 10px;
+  --color-header: #0f172a;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06);
   --touch-target-min: 44px; /* standar aksesibilitas minimum untuk tap target */
 }
 
@@ -23,7 +30,9 @@
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
   margin: 0;
   background: var(--color-bg);
   color: var(--color-text);
@@ -31,20 +40,375 @@ body {
   touch-action: manipulation;
 }
 
-/* ===== Layout dasar: mobile-first ===== */
+h1,
+h2 {
+  line-height: 1.25;
+  margin: 0;
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.redirect-note {
+  text-align: center;
+  color: var(--color-text-muted);
+  padding: 40px 16px;
+}
+
+/* ===== Brand (header & login) ===== */
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.brand-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* ===== Header navigasi (halaman yang butuh login) ===== */
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--color-header);
+  color: #e2e8f0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 12px;
+}
+
+.app-header .brand-name {
+  color: #fff;
+}
+
+.app-nav {
+  order: 3;
+  width: 100%;
+  display: flex;
+  gap: 4px;
+}
+
+.app-nav a {
+  flex: 1;
+  text-align: center;
+  color: #cbd5e1;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.95rem;
+  padding: 10px 12px;
+  min-height: var(--touch-target-min);
+  border-radius: var(--radius-sm);
+}
+
+.app-nav a:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+/* <A> leptos_router otomatis memberi aria-current="page" pada link aktif. */
+.app-nav a[aria-current="page"] {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.app-user {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.user-name {
+  font-size: 0.9rem;
+  color: #cbd5e1;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ===== Elemen form & tombol (global) ===== */
+
+label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="tel"],
+input:not([type]),
+select,
+textarea {
+  width: 100%;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  min-height: var(--touch-target-min);
+  padding: 10px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  min-height: var(--touch-target-min);
+  padding: 10px 18px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+button:hover {
+  background: var(--color-primary-dark);
+  border-color: var(--color-primary-dark);
+}
+
+button:active {
+  background: var(--color-primary-dark);
+}
+
+button:disabled {
+  background: var(--color-text-muted);
+  border-color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+button.btn-secondary {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+button.btn-secondary:hover {
+  background: var(--color-bg);
+}
+
+button.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: #cbd5e1;
+  min-height: 36px;
+  padding: 6px 12px;
+}
+
+button.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+button.btn-sm {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.9rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ===== Pesan & badge ===== */
+
+.status-message {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.error-message {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+
+.badge-info {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+/* ===== Login ===== */
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: radial-gradient(circle at top, #dbeafe 0%, var(--color-bg) 55%);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  padding: 28px 24px;
+}
+
+.login-brand {
+  margin-bottom: 18px;
+}
+
+.login-brand .brand-tag {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.login-card h1 {
+  font-size: 1.3rem;
+  margin-bottom: 20px;
+}
+
+.login-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.login-card button[type="submit"] {
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* ===== Halaman umum (riwayat, shift) ===== */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 12px 32px;
+}
+
+.page h1 {
+  font-size: 1.3rem;
+}
+
+.dashboard-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  padding: 18px 20px;
+}
+
+.dashboard-card h2 {
+  font-size: 1.05rem;
+  margin-bottom: 12px;
+}
+
+.dashboard-card p {
+  margin: 6px 0;
+}
+
+.dashboard-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.dashboard-card form button {
+  margin-top: 6px;
+}
+
+/* Riwayat transaksi */
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.history-side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.history-total {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ===== Halaman kasir (cart): mobile-first ===== */
 
 .cart-page {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 12px;
+  padding: 16px 12px 32px;
   max-width: 100%;
 }
 
 .cart-page h1 {
-  font-size: 1.25rem;
+  font-size: 1.3rem;
   margin: 0;
-  text-align: center;
 }
 
 .barcode-form {
@@ -54,29 +418,7 @@ body {
 
 .barcode-form input {
   flex: 1;
-  min-height: var(--touch-target-min);
-  padding: 10px 14px;
-  font-size: 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-}
-
-.barcode-form button,
-.payment-method-selector label,
-button {
-  min-height: var(--touch-target-min);
-  padding: 10px 18px;
-  font-size: 1rem;
-  border-radius: var(--radius);
-  border: none;
-  background: var(--color-primary);
-  color: white;
-  cursor: pointer;
-}
-
-.barcode-form button:active,
-button:active {
-  background: var(--color-primary-dark);
+  font-size: 1.05rem;
 }
 
 .cart-lines {
@@ -86,11 +428,12 @@ button:active {
   background: var(--color-surface);
   border-radius: var(--radius);
   border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
   overflow: hidden;
 }
 
 .cart-lines li {
-  padding: 12px 16px;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--color-border);
   font-size: 1rem;
 }
@@ -99,11 +442,26 @@ button:active {
   border-bottom: none;
 }
 
+/* Keranjang kosong: tampilkan petunjuk alih-alih kotak kosong. */
+.cart-page .cart-lines:not(:has(li))::before {
+  content: "Keranjang masih kosong — scan atau ketik barcode untuk menambah produk.";
+  display: block;
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+}
+
 .cart-total {
-  font-size: 1.4rem;
-  font-weight: 700;
+  font-size: 1.5rem;
+  font-weight: 800;
   text-align: right;
   margin: 0;
+  padding: 16px 18px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
 }
 
 .payment-method-selector {
@@ -115,41 +473,38 @@ button:active {
 .payment-method-selector label {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  min-height: var(--touch-target-min);
+  padding: 10px 14px;
+  font-size: 1rem;
+  font-weight: 500;
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
   color: var(--color-text);
-  justify-content: flex-start;
+  cursor: pointer;
+}
+
+/* Metode yang dipilih ikut ter-highlight (browser modern mendukung :has). */
+.payment-method-selector label:has(input:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  box-shadow: 0 0 0 1px var(--color-primary);
 }
 
 .payment-method-selector input[type="radio"] {
   width: 20px;
   height: 20px; /* target sentuh lebih besar dari radio default browser */
-}
-
-.status-message {
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  background: #fef3c7;
-  color: #92400e;
-  font-size: 0.9rem;
+  accent-color: var(--color-primary);
   margin: 0;
 }
 
-.error-message {
-  color: var(--color-danger);
-}
-
 /* Tombol checkout utama — selalu paling menonjol dan mudah dijangkau jempol */
-.cart-page > button:last-of-type {
-  font-size: 1.1rem;
-  font-weight: 600;
+.checkout-btn {
+  font-size: 1.15rem;
+  font-weight: 700;
   padding: 16px;
-}
-
-.cart-page > button:last-of-type:disabled {
-  background: var(--color-text-muted);
-  cursor: not-allowed;
+  min-height: 56px;
 }
 
 /* ===== Modal QRIS ===== */
@@ -175,6 +530,7 @@ button:active {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
 }
 
 .qr-container {
@@ -196,18 +552,64 @@ button:active {
   font-size: 0.9rem;
 }
 
-.qris-cancel-btn {
+button.qris-cancel-btn {
   background: transparent;
   color: var(--color-danger);
   border: 1px solid var(--color-danger);
 }
 
+button.qris-cancel-btn:hover {
+  background: var(--color-danger-soft);
+}
+
+/* ===== Onboarding ===== */
+
+.onboarding-wizard {
+  max-width: 560px;
+  margin: 40px auto;
+  padding: 24px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.onboarding-wizard h1 {
+  font-size: 1.3rem;
+}
+
 /* ===== Tablet (device utama kasir): >= 600px ===== */
 
 @media (min-width: 600px) {
-  .cart-page {
-    padding: 20px 24px;
+  .app-header {
+    flex-wrap: nowrap;
+    padding: 10px 20px;
     gap: 20px;
+  }
+
+  .app-nav {
+    order: 0;
+    width: auto;
+  }
+
+  .app-nav a {
+    flex: none;
+    padding: 8px 16px;
+  }
+
+  .page {
+    padding: 24px;
+    max-width: 760px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  .cart-page {
+    padding: 20px 24px 32px;
+    gap: 16px;
   }
 
   .cart-page h1 {
@@ -221,35 +623,34 @@ button:active {
     grid-template-columns: 1.4fr 1fr;
     grid-template-areas:
       "header header"
-      "scan   summary"
-      "lines  summary"
-      "status summary";
+      "scan   total"
+      "lines  methods"
+      "status checkout";
     align-items: start;
+    column-gap: 20px;
   }
 
   .cart-page h1 { grid-area: header; }
   .barcode-form { grid-area: scan; }
-  .cart-lines { grid-area: lines; max-height: 50vh; overflow-y: auto; }
+  .cart-lines { grid-area: lines; max-height: 55vh; overflow-y: auto; }
   .status-message { grid-area: status; }
 
   /* Kolom kanan: total, metode bayar, tombol checkout — dikelompokkan jadi
      "panel ringkasan" yang selalu terlihat tanpa scroll. */
-  .cart-total,
-  .payment-method-selector,
-  .cart-page > button:last-of-type {
-    grid-area: summary;
-  }
+  .cart-total { grid-area: total; }
+  .payment-method-selector { grid-area: methods; }
+  .checkout-btn { grid-area: checkout; }
 
-  .cart-total { grid-row: 2; }
-  .payment-method-selector { grid-row: 3; }
-  .cart-page > button:last-of-type { grid-row: 4; }
+  .onboarding-wizard {
+    padding: 32px;
+  }
 }
 
 /* ===== Desktop: >= 1024px — batasi lebar supaya tidak terlalu melebar ===== */
 
 @media (min-width: 1024px) {
   .cart-page {
-    max-width: 960px;
+    max-width: 1080px;
     margin: 0 auto;
   }
 }
@@ -262,6 +663,15 @@ button:active {
   }
 
   .cart-total {
-    font-size: 1.2rem;
+    font-size: 1.25rem;
+  }
+
+  .user-name {
+    display: none;
+  }
+
+  .history-item {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

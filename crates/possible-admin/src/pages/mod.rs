@@ -1,6 +1,8 @@
 pub mod audit_logs;
 pub mod dashboard;
+pub mod layout;
 pub mod login;
+pub mod outlets;
 pub mod qris_upload;
 pub mod shift_report;
 pub mod stock_levels;

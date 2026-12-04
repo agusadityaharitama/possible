@@ -2,7 +2,7 @@ use leptos::*;
 use leptos_meta::*;
 use leptos_router::*;
 
-use crate::auth_state::is_logged_in;
+use crate::auth_state::{clear_session, get_current_user, is_logged_in};
 use crate::pages::{cart::CartPage, cashier_shift::CashierShiftPage, login::LoginPage, onboarding::OnboardingWizard, transaction_history::TransactionHistoryPage};
 use crate::sync_manager::{on_connection_restored, sync_pending_transactions};
 
@@ -56,10 +56,10 @@ fn ProtectedCartPage() -> impl IntoView {
 
     if !is_logged_in() {
         navigate("/login", Default::default());
-        return view! { <div>"Mengalihkan ke halaman login..."</div> }.into_view();
+        return view! { <p class="redirect-note">"Mengalihkan ke halaman login..."</p> }.into_view();
     }
 
-    view! { <CartPage /> }.into_view()
+    view! { <CashierNav /> <CartPage /> }.into_view()
 }
 
 #[component]
@@ -68,10 +68,10 @@ fn ProtectedHistoryPage() -> impl IntoView {
 
     if !is_logged_in() {
         navigate("/login", Default::default());
-        return view! { <div>"Mengalihkan ke halaman login..."</div> }.into_view();
+        return view! { <p class="redirect-note">"Mengalihkan ke halaman login..."</p> }.into_view();
     }
 
-    view! { <TransactionHistoryPage /> }.into_view()
+    view! { <CashierNav /> <TransactionHistoryPage /> }.into_view()
 }
 
 #[component]
@@ -80,8 +80,39 @@ fn ProtectedShiftPage() -> impl IntoView {
 
     if !is_logged_in() {
         navigate("/login", Default::default());
-        return view! { <div>"Mengalihkan ke halaman login..."</div> }.into_view();
+        return view! { <p class="redirect-note">"Mengalihkan ke halaman login..."</p> }.into_view();
     }
 
-    view! { <CashierShiftPage /> }.into_view()
+    view! { <CashierNav /> <CashierShiftPage /> }.into_view()
+}
+
+/// Bar navigasi atas untuk halaman yang butuh login: pindah antar halaman
+/// kasir, nama kasir yang sedang login, dan tombol Keluar.
+#[component]
+fn CashierNav() -> impl IntoView {
+    let user = get_current_user();
+    let navigate = leptos_router::use_navigate();
+    let on_logout = move |_| {
+        clear_session();
+        navigate("/login", Default::default());
+    };
+
+    view! {
+        <header class="app-header">
+            <div class="app-brand">
+                <span class="brand-mark">"P"</span>
+                <span class="brand-name">"POSsible"</span>
+                <span class="brand-tag">"Kasir"</span>
+            </div>
+            <nav class="app-nav">
+                <A href="/" exact=true>"Kasir"</A>
+                <A href="/history">"Riwayat"</A>
+                <A href="/shift">"Shift"</A>
+            </nav>
+            <div class="app-user">
+                {user.map(|u| view! { <span class="user-name">{u.full_name}</span> })}
+                <button type="button" class="btn-ghost" on:click=on_logout>"Keluar"</button>
+            </div>
+        </header>
+    }
 }

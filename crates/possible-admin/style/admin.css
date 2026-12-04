@@ -1,39 +1,208 @@
 /* POSsible — Admin Dashboard: stylesheet.
    Optimal untuk DESKTOP (device utama owner/admin review laporan), tapi tetap
-   readable di tablet (sidebar jadi collapsible) dan HP (stack full vertikal) —
-   kebalikan prioritas dari possible-web (kasir = tablet-first).
+   readable di tablet dan HP: sidebar berubah jadi bar navigasi horizontal di
+   layar sempit — kebalikan prioritas dari possible-web (kasir = tablet-first).
+
+   Elemen dasar (button, input, select, textarea, table) diberi gaya global,
+   jadi halaman lama otomatis ikut rapi tanpa perlu menambah class satu-satu.
 */
 
 :root {
   --color-primary: #2563eb;
+  --color-primary-dark: #1d4ed8;
+  --color-primary-soft: #eff6ff;
+  --color-danger: #dc2626;
+  --color-danger-soft: #fef2f2;
+  --color-success: #16a34a;
+  --color-success-soft: #f0fdf4;
   --color-bg: #f1f5f9;
   --color-surface: #ffffff;
   --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
   --color-text: #0f172a;
   --color-text-muted: #64748b;
-  --sidebar-width: 220px;
+  --color-sidebar: #0f172a;
+  --color-sidebar-text: #cbd5e1;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.06);
+  --sidebar-width: 232px;
 }
 
 * {
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
   background: var(--color-bg);
   color: var(--color-text);
 }
 
-/* ===== Mobile-first default: single column, tanpa sidebar tetap ===== */
-
-.dashboard-page {
-  padding: 16px;
-  max-width: 100%;
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  margin: 0;
 }
 
-.dashboard-page h1 {
-  font-size: 1.3rem;
+a {
+  color: var(--color-primary);
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
+
+/* ===== Kerangka: sidebar + konten ===== */
+
+.app-shell {
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: relative;
+  background: var(--color-sidebar);
+  color: var(--color-sidebar-text);
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 4px 8px;
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-name {
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: #fff;
+}
+
+.brand-tag {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--color-sidebar-text);
+}
+
+/* Mobile: navigasi jadi satu baris yang bisa di-scroll horizontal. */
+.sidebar-nav {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.sidebar-nav a {
+  flex: none;
+  color: var(--color-sidebar-text);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
+.sidebar-nav a:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+/* <A> leptos_router otomatis memberi aria-current="page" pada link aktif. */
+.sidebar-nav a[aria-current="page"] {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.nav-section {
+  display: none;
+}
+
+/* Mobile: tombol Keluar di pojok kanan atas, sejajar brand. */
+.sidebar-footer {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.logout-btn {
+  color: var(--color-sidebar-text);
+  min-height: 32px;
+  padding: 5px 12px;
+}
+
+.logout-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: transparent;
+  color: #fff;
+}
+
+.main-content {
+  min-width: 0;
+}
+
+/* ===== Halaman & kartu ===== */
+
+.dashboard-page {
+  padding: 20px 16px 40px;
+  max-width: 1200px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.dashboard-page > h1 {
+  font-size: 1.4rem;
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.page-header h1 {
+  font-size: 1.4rem;
+}
+
+.page-subtitle {
+  margin: 6px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.92rem;
+  max-width: 720px;
 }
 
 .dashboard-grid {
@@ -45,19 +214,198 @@ body {
 .dashboard-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 16px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  padding: 18px 20px;
 }
 
-.dashboard-card h2 {
-  font-size: 1rem;
+.dashboard-card > h2,
+.card-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-text);
+  margin: 0 0 14px 0;
+}
+
+/* Kartu metrik di dashboard: label kecil abu-abu, angka besar. */
+.dashboard-grid .dashboard-card > h2 {
+  font-size: 0.85rem;
+  font-weight: 500;
   color: var(--color-text-muted);
-  margin: 0 0 8px 0;
+  margin-bottom: 6px;
 }
 
 .dashboard-card .metric-value {
-  font-size: 1.8rem;
+  font-size: 1.75rem;
   font-weight: 700;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.dashboard-card > p:last-child {
+  margin-bottom: 0;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 28px 12px;
+}
+
+.empty-state p {
+  margin: 4px 0;
+}
+
+/* ===== Form ===== */
+
+label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text);
+  margin-bottom: 6px;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="tel"],
+input[type="number"],
+input[type="date"],
+input[type="search"],
+input:not([type]),
+select,
+textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  min-height: 40px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+textarea {
+  resize: vertical;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+input[type="file"] {
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+/* Halaman lama menaruh label+input langsung di dalam form: beri jarak. */
+form > label:not(:first-child) {
+  margin-top: 12px;
+}
+
+form > input,
+form > select,
+form > textarea {
+  margin-bottom: 4px;
+}
+
+form > button[type="submit"] {
+  margin-top: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ===== Tombol ===== */
+
+button {
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  min-height: 38px;
+  padding: 8px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+button:hover {
+  background: var(--color-primary-dark);
+  border-color: var(--color-primary-dark);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+button.btn-secondary {
+  background: var(--color-surface);
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+button.btn-secondary:hover {
+  background: var(--color-bg);
+}
+
+button.btn-danger {
+  background: var(--color-surface);
+  border-color: #fecaca;
+  color: var(--color-danger);
+}
+
+button.btn-danger:hover {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger);
+}
+
+button.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: inherit;
+}
+
+button.btn-sm {
+  min-height: 32px;
+  padding: 5px 12px;
+  font-size: 0.85rem;
+}
+
+button.btn-block {
+  width: 100%;
+}
+
+/* ===== Tabel ===== */
+
+.report-table-wrapper {
+  overflow-x: auto;
+  margin: 0 -20px;
+  padding: 0 20px;
 }
 
 table.report-table {
@@ -66,68 +414,249 @@ table.report-table {
   font-size: 0.9rem;
 }
 
-table.report-table th,
+table.report-table th {
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+  background: #f8fafc;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
 table.report-table td {
-  padding: 8px 10px;
+  padding: 12px;
   text-align: left;
   border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+  white-space: nowrap;
 }
 
-/* Tabel laporan di layar sempit: scroll horizontal, bukan dipaksa wrap
-   (angka pajak/omzet tidak boleh ter-wrap jadi salah baca). */
-table.report-table-wrapper {
-  overflow-x: auto;
+table.report-table td.cell-wrap {
+  white-space: normal;
+  min-width: 200px;
 }
 
-/* ===== Tablet: >= 768px — mulai 2 kolom untuk kartu ringkasan ===== */
-
-@media (min-width: 768px) {
-  .dashboard-page {
-    padding: 24px;
-  }
-
-  .dashboard-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
+table.report-table tbody tr:hover td {
+  background: #fafcff;
 }
 
-/* ===== Desktop: >= 1024px — DEVICE UTAMA, sidebar + konten, 3-4 kolom kartu ===== */
+table.report-table tbody tr:last-child td {
+  border-bottom: none;
+}
 
-@media (min-width: 1024px) {
-  .dashboard-layout {
-    display: grid;
-    grid-template-columns: var(--sidebar-width) 1fr;
-    min-height: 100vh;
-  }
+.cell-strong {
+  font-weight: 600;
+}
 
-  .dashboard-sidebar {
-    background: var(--color-surface);
-    border-right: 1px solid var(--color-border);
-    padding: 20px;
-  }
+.col-actions {
+  text-align: right !important;
+}
 
-  .dashboard-page {
-    max-width: 1200px;
-  }
+.row-actions {
+  display: inline-flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
 
-  .dashboard-grid {
-  grid-template-columns: repeat(4, 1fr);
-  }
+.row-inactive td {
+  color: var(--color-text-muted);
+}
+
+.row-editing td,
+.row-editing:hover td {
+  background: var(--color-primary-soft) !important;
+  white-space: normal;
+}
+
+/* Tombol di kolom Aksi tabel lama (mis. transfer stock) — beri jarak. */
+table.report-table td button {
+  margin: 2px 6px 2px 0;
+}
+
+.row-actions button {
+  margin: 0 !important;
+}
+
+/* ===== Badge & pesan ===== */
+
+.badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+.badge-success {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.badge-muted {
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+}
+
+.error-message {
+  color: var(--color-danger);
+  font-size: 0.9rem;
+}
+
+p.error-message {
+  background: var(--color-danger-soft);
+  border: 1px solid #fecaca;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.success-message {
+  color: var(--color-success);
+  font-size: 0.9rem;
 }
 
 /* Nilai JSON old_value/new_value di tabel audit log — monospace kecil supaya
    tidak merusak lebar kolom tabel saat isinya JSON panjang. */
 code {
-  font-family: 'Courier New', monospace;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.8rem;
   background: var(--color-bg);
   padding: 2px 6px;
   border-radius: 4px;
 }
 
-/* Tombol "Lihat Item" di kolom Aksi tabel transfer — beri jarak dari tombol
-   Kirim/Terima/Batalkan di sebelahnya supaya tidak nempel. */
-table.report-table td button {
-  margin-right: 6px;
-  margin-bottom: 4px;
+/* ===== Login ===== */
+
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: radial-gradient(circle at top, #dbeafe 0%, var(--color-bg) 55%);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  padding: 28px;
+}
+
+.auth-brand {
+  padding: 0 0 18px;
+}
+
+.auth-brand .brand-name {
+  color: var(--color-text);
+}
+
+.auth-brand .brand-tag {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.auth-card h1 {
+  font-size: 1.3rem;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.auth-form button[type="submit"] {
+  margin-top: 4px;
+  min-height: 44px;
+}
+
+.auth-card .error-message,
+.auth-card .success-message {
+  margin: 14px 0 0;
+}
+
+/* ===== Tablet: >= 768px ===== */
+
+@media (min-width: 768px) {
+  .dashboard-page {
+    padding: 28px 28px 48px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .form-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .field-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ===== Desktop: >= 1024px — DEVICE UTAMA, sidebar tetap di kiri ===== */
+
+@media (min-width: 1024px) {
+  .app-shell {
+    display: grid;
+    grid-template-columns: var(--sidebar-width) 1fr;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    padding: 20px 14px;
+    gap: 16px;
+  }
+
+  .sidebar-nav {
+    flex-direction: column;
+    overflow: visible;
+    gap: 2px;
+    flex: 1;
+  }
+
+  .nav-section {
+    display: block;
+    margin: 14px 12px 4px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #64748b;
+  }
+
+  .nav-section:first-child {
+    margin-top: 0;
+  }
+
+  .sidebar-footer {
+    position: static;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 12px;
+  }
+
+  .logout-btn {
+    width: 100%;
+    text-align: left;
+    min-height: 38px;
+  }
+
+  .dashboard-page {
+    padding: 32px 36px 56px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
