@@ -52,6 +52,11 @@ ssr = [
 ]
 hydrate = [
     "leptos/hydrate",
+    # Wajib juga di leptos_meta/leptos_router — tanpa itu <Router/> panic
+    # "No router integration found" di browser, hydration gagal total dan
+    # halaman tidak interaktif (mis. login tidak redirect ke dashboard).
+    "leptos_meta/hydrate",
+    "leptos_router/hydrate",
     "dep:wasm-bindgen",
     "dep:console_error_panic_hook",
     "dep:gloo-net",
